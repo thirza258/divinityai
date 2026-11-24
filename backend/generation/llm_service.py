@@ -49,15 +49,14 @@ OPENROUTER_MAX_RETRIES = int(os.getenv("OPENROUTER_MAX_RETRIES", "1"))
 
 # Free fallback models when OpenRouter account credits are exhausted
 FREE_OPENROUTER_MODELS = [
-    "google/gemma-4-26b-a4b-it:free",
-    "nvidia/nemotron-3.5-lightning:free",
-    "cohere/north-mini-code:free",
-    "recursive/flint-v1.0:free",
-    "xingchen-agi/xing4.0-29b-a4b:free",
-    "nvidia/nemotron-3.5-super-vl:free",
-    "dots-studio/dots-3-note-preview:free",
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "openrouter/free",
     "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "dots-studio/dots-3-note-preview:free",
+    "recursive/flint-v1.0:free",
+    "liquid/lfm-3-1.7b:free",
+    "baidu/ernie-5.5-flash-preview:free",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "google/gemma-4-26b-a4b-it:free",
     "google/gemma-4-31b-it:free",
 ]
 
@@ -134,7 +133,11 @@ def get_llm(
         Base URL for the OpenAI-compatible endpoint.
         Defaults to :data:`OPENROUTER_BASE_URL`.
     """
-    model_name = model or OPENROUTER_DEFAULT_MODEL
+    raw_model = model or OPENROUTER_DEFAULT_MODEL
+    if not raw_model or not (raw_model.endswith(":free") or raw_model == "openrouter/free"):
+        model_name = random.choice(get_shuffled_free_models())
+    else:
+        model_name = raw_model
     key = api_key or OPENROUTER_API_KEY
     url = base_url or OPENROUTER_BASE_URL
 
@@ -282,30 +285,46 @@ def generate(
     try:
         response = llm.invoke(messages)
     except Exception as exc:
-        if is_credit_exhausted_error(exc):
-            logger.warning("OpenRouter credits exhausted (%s), falling back to shuffled free models", exc)
-            for free_model in get_shuffled_free_models():
-                try:
-                    logger.info("Retrying generation with free fallback model: %s", free_model)
-                    fallback_llm = get_llm(
-                        model=free_model,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                        api_key=api_key,
-                        base_url=base_url,
-                    )
-                    response = fallback_llm.invoke(messages)
-                    content = _content_to_text(response.content)
-                    if content:
-                        logger.info("Fallback succeeded with free model: %s", free_model)
-                        return content
-                except Exception as fb_exc:
-                    logger.warning("Free model %s failed: %s", free_model, fb_exc)
-                    continue
+        logger.warning("Primary LLM call failed (%s), falling back to shuffled free models", exc)
+        for free_model in get_shuffled_free_models():
+            try:
+                logger.info("Retrying generation with free fallback model: %s", free_model)
+                fallback_llm = get_llm(
+                    model=free_model,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    api_key=api_key,
+                    base_url=base_url,
+                )
+                response = fallback_llm.invoke(messages)
+                content = _content_to_text(response.content)
+                if content:
+                    logger.info("Fallback succeeded with free model: %s", free_model)
+                    return content
+            except Exception as fb_exc:
+                logger.warning("Free model %s failed: %s", free_model, fb_exc)
+                continue
         raise
     elapsed = time.time() - t0
     content = _content_to_text(response.content)
     if not content:
+        logger.warning("Primary LLM returned empty content, trying shuffled free models...")
+        for free_model in get_shuffled_free_models():
+            try:
+                fallback_llm = get_llm(
+                    model=free_model,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    api_key=api_key,
+                    base_url=base_url,
+                )
+                resp = fallback_llm.invoke(messages)
+                content = _content_to_text(resp.content)
+                if content:
+                    logger.info("Fallback succeeded with free model: %s", free_model)
+                    return content
+            except Exception:
+                continue
         # finish_reason distinguishes the causes that all look alike from
         # here: a provider content filter, a length cut-off, or a reasoning-
         # only completion.  Without it an empty answer is undiagnosable.
@@ -405,28 +424,30 @@ def generate_with_history(
 
     try:
         response = llm.invoke(langchain_messages)
-        return _content_to_text(response.content)
+        content = _content_to_text(response.content)
+        if content:
+            return content
     except Exception as exc:
-        if is_credit_exhausted_error(exc):
-            logger.warning("OpenRouter credits exhausted (%s), falling back to shuffled free models", exc)
-            for free_model in get_shuffled_free_models():
-                try:
-                    logger.info("Retrying generate_with_history with free fallback model: %s", free_model)
-                    fallback_llm = get_llm(
-                        model=free_model,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                        api_key=api_key,
-                        base_url=base_url,
-                    )
-                    response = fallback_llm.invoke(langchain_messages)
-                    content = _content_to_text(response.content)
-                    if content:
-                        logger.info("Fallback succeeded with free model: %s", free_model)
-                        return content
-                except Exception as fb_exc:
-                    logger.warning("Free model %s failed: %s", free_model, fb_exc)
-                    continue
-        raise
+        logger.warning("Primary generate_with_history failed (%s), falling back to shuffled free models", exc)
+
+    for free_model in get_shuffled_free_models():
+        try:
+            logger.info("Retrying generate_with_history with free fallback model: %s", free_model)
+            fallback_llm = get_llm(
+                model=free_model,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                api_key=api_key,
+                base_url=base_url,
+            )
+            response = fallback_llm.invoke(langchain_messages)
+            content = _content_to_text(response.content)
+            if content:
+                logger.info("Fallback succeeded with free model: %s", free_model)
+                return content
+        except Exception as fb_exc:
+            logger.warning("Free model %s failed: %s", free_model, fb_exc)
+            continue
+    return ""
 
 
