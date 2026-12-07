@@ -217,6 +217,28 @@ def query_dense(
     return records
 
 
+def fetch_chunks(ids: list[str], collection_name: str) -> list[dict]:
+    """Fetch stored chunks by id (e.g. BM25 hits) in the ``query_dense`` shape.
+
+    ``distance`` is ``None``: these chunks were not scored by the dense model.
+    """
+    if not ids:
+        return []
+    collection = get_chroma_client().get_collection(name=collection_name)
+    data = collection.get(ids=list(ids), include=["documents", "metadatas"])
+    documents = data.get('documents') or []
+    metadatas = data.get('metadatas') or []
+    return [
+        {
+            'id': doc_id,
+            'text': documents[i] if i < len(documents) else '',
+            'metadata': _normalize_metadata((metadatas[i] if i < len(metadatas) else None) or {}, collection_name),
+            'distance': None,
+        }
+        for i, doc_id in enumerate(data.get('ids') or [])
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Dense-only retrieval across all corpora (replaces hybrid BM25+dense)
 # ---------------------------------------------------------------------------
@@ -245,9 +267,14 @@ def retrieve_dense_all_corpora(
         Relevance cutoff — chunks with a cosine distance above this value
         are dropped so unrelated passages never reach generation.
         ``None`` disables the cutoff.  Chunks without a distance are kept.
+
+    Each returned chunk carries ``variant_ranks`` — ``{variant index: rank}``
+    within that variant's Quran + Hadith results ordered by distance — so
+    callers can fuse per-variant rankings without re-embedding.
     """
     t0 = time.time()
     all_results: list[dict] = []
+    variant_ranks: dict[str, dict[int, int]] = {}
 
     # One Ollama round-trip for every variant, instead of one per variant
     # per collection — embedding dominates retrieval latency.
@@ -258,8 +285,14 @@ def retrieve_dense_all_corpora(
 
     for idx, (qv, qvec) in enumerate(zip(query_variants, variant_embeddings)):
         t_qv = time.time()
-        all_results.extend(query_dense(qv, QURAN_COLLECTION, k=dense_k, query_embedding=qvec))
-        all_results.extend(query_dense(qv, HADITH_COLLECTION, k=dense_k, query_embedding=qvec))
+        variant_results = (
+            query_dense(qv, QURAN_COLLECTION, k=dense_k, query_embedding=qvec)
+            + query_dense(qv, HADITH_COLLECTION, k=dense_k, query_embedding=qvec)
+        )
+        variant_results.sort(key=lambda r: float('inf') if r.get('distance') is None else r['distance'])
+        for rank, r in enumerate(variant_results, 1):
+            variant_ranks.setdefault(r['id'], {}).setdefault(idx, rank)
+        all_results.extend(variant_results)
         print(f"[dense_rag] variant {idx+1}/{len(query_variants)} done in {time.time() - t_qv:.2f}s", flush=True)
 
     if not all_results:
@@ -285,6 +318,8 @@ def retrieve_dense_all_corpora(
             logger.info("relevance cutoff max_distance=%s dropped %d/%d chunks", max_distance, before - len(ranked), before)
 
     result = ranked[:top_n]
+    for r in result:
+        r['variant_ranks'] = variant_ranks[r['id']]
     print(f"[dense_rag] total={len(all_results)} raw, {len(seen)} unique, returning top {len(result)} in {time.time() - t0:.2f}s", flush=True)
     logger.info("dense retrieval: %d raw, %d unique, top %d, elapsed=%.2fs", len(all_results), len(seen), len(result), time.time() - t0)
     return result

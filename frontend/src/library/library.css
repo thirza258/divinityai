@@ -1,0 +1,35 @@
+/* Quran & Hadith library (library.html). Loaded after ../index.css. */
+
+/* Uthmani text needs a Quran-specific font; Amiri Quran is OFL-licensed. */
+.quran-text {
+  font-family: "Amiri Quran", "Amiri", "Scheherazade New", serif;
+  overflow-wrap: anywhere;
+}
+
+/* Dark theme: Tailwind utilities read the palette tokens, so flipping the
+   tokens used for backgrounds and text re-themes every view at once.
+   Mid tones (islam-600/700, gold-500) stay, so white-on-green buttons keep
+   their contrast. */
+:root.dark {
+  color-scheme: dark;
+  --color-dune-50: #1f1a14;
+  --color-dune-100: #17130e;
+  --color-dune-200: #2b241b;
+  --color-dune-300: #4a3e2c;
+  --color-dune-400: #6b5a40;
+  --color-dune-500: #a89060;
+  --color-dune-600: #bfa878;
+  --color-dune-700: #d4c4a0;
+  --color-dune-800: #e8dcc8;
+  --color-dune-900: #f5f0e8;
+  --color-islam-50: #12261a;
+  --color-islam-100: #173322;
+  --color-islam-800: #a5d6a7;
+  --color-islam-900: #c8e6c9;
+  --color-gold-50: #2a2210;
+  --color-gold-100: #3a2e12;
+  --color-gold-700: #ffd54f;
+  --color-gold-800: #fff176;
+}
+:root.dark .account-input { background: var(--color-dune-50); }
+:root.dark .account-primary:hover { background: var(--color-islam-600); }

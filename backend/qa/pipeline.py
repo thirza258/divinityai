@@ -130,6 +130,10 @@ RULES:
 3. Cite every Quranic reference using its provided tag: [Q surah:ayah].
 4. Cite every Hadith using its provided tag: [C collection/number]. Use only
    exact tags present in the context below; never invent a reference.
+   End every sentence that states, summarises, or draws a conclusion from a
+   passage with the tag(s) it relies on — including sentences in the
+   explanation and closing. Each sentence is checked against the passages it
+   cites, and uncited factual sentences are removed.
 5. Always share what the passages actually support, even when confidence is
    low. If they cover only part of the question, answer that part, cite it,
    and explicitly identify what remains unanswered. If none directly answers
@@ -165,8 +169,8 @@ answer or invent context to meet a word count. Use this structure when useful:
   how it bears on the question. Cover every relevant passage, not just one.
 - Explanation: draw the passages together — what themes or principles they
   share, how they relate to each other, and any context needed to understand
-  them (based only on what the passages themselves state).
-- Closing: end with a short summary of the key points and, where rule 7
+  them (based only on what the passages themselves state, citing them).
+- Closing: end with a short cited summary of the key points and, where rule 7
   applies, the scholar disclaimer.
 Only stay brief when the passages genuinely contain very little on the
 question; in that case, still explain what they do say and what is missing.
@@ -272,31 +276,47 @@ class PipelineService:
                     },
                 }
 
-        # --- Phase 2: Query Rewriting ---
-        query_variants = [query]
-        if self.phase >= 2 and intent != 'quran_verse':
-            from .query_rewriter import rewrite_queries
-            t0 = time.time()
-            additional = rewrite_queries(query, intent)
-            print(f"[pipeline] query rewriting produced {len(additional.get('hyde', []))} hyde + {len(additional.get('sub_queries', []))} sub-queries in {time.time() - t0:.2f}s", flush=True)
-            logger.info("query rewriting: %d hyde + %d sub-queries, elapsed=%.2fs", len(additional.get('hyde', [])), len(additional.get('sub_queries', [])), time.time() - t0)
-            pipeline_meta['llm_calls'] += 1
-            query_variants = [query] + additional.get('hyde', []) + additional.get('sub_queries', [])
+        # --- Phase 2: Query Expansion ---
+        from dataclasses import replace
+        from retrieval.config import RetrievalConfig
+        from retrieval.orchestrator import retrieve_evidence
 
-        # --- Dense-Only Retrieval ---
+        retrieval_config = RetrievalConfig.from_env()
+        variants = [{'text': query, 'kind': 'original', 'origin_query': query}]
+        expansion_elapsed = 0.0
+        if self.phase >= 2 and intent != 'quran_verse' and retrieval_config.use_expansion:
+            from .query_rewriter import expand_query
+            t0 = time.time()
+            variants = expand_query(query, intent)
+            expansion_elapsed = round(time.time() - t0, 3)
+            print(f"[pipeline] query expansion produced {len(variants) - 1} variants ({', '.join(v['kind'] for v in variants[1:]) or 'none'}) in {expansion_elapsed:.2f}s", flush=True)
+            logger.info("query expansion: %d variants, elapsed=%.2fs", len(variants) - 1, expansion_elapsed)
+            pipeline_meta['llm_calls'] += 1
+
+        # --- Retrieval: dense + sparse → RRF → rerank → diversify ---
+        # Weaker matches stay available for a qualified context answer;
+        # the distance cutoff is applied after citation verification.
         t0 = time.time()
-        print(f"[pipeline] starting dense retrieval with {len(query_variants)} query variants...", flush=True)
-        logger.info("starting dense retrieval: %d query variants", len(query_variants))
-        fused = retrieve_dense_all_corpora(
-            query_variants=query_variants,
-            dense_k=10,
-            top_n=max(10, max_sources),
-            # Keep weaker matches available for a qualified context answer.
-            # Prefer matches within the cutoff after citation verification.
-            max_distance=None,
+        print(f"[pipeline] starting retrieval with {len(variants)} query variants...", flush=True)
+        logger.info("starting retrieval: %d query variants", len(variants))
+        retrieval = retrieve_evidence(
+            query,
+            variants,
+            replace(retrieval_config, top_k=max(retrieval_config.top_k, max_sources)),
+            intent=intent,
+            dense_retriever=retrieve_dense_all_corpora,
         )
-        print(f"[pipeline] dense retrieval returned {len(fused)} chunks in {time.time() - t0:.2f}s", flush=True)
-        logger.info("dense retrieval: %d chunks, elapsed=%.2fs", len(fused), time.time() - t0)
+        fused = retrieval['chunks']
+        pipeline_meta['retrieval'] = {
+            'mode': retrieval['mode'],
+            'variants': [{'kind': v['kind'], 'text': v['text']} for v in retrieval['variants']],
+            'status': retrieval['status'],
+            'rerank_status': retrieval['rerank_status'],
+            'timings': {'expansion': expansion_elapsed, **retrieval['timings']},
+            'counts': retrieval['counts'],
+        }
+        print(f"[pipeline] retrieval ({retrieval['mode']}, rerank={retrieval['rerank_status']}) returned {len(fused)} chunks in {time.time() - t0:.2f}s", flush=True)
+        logger.info("retrieval mode=%s rerank=%s: %d chunks, elapsed=%.2fs", retrieval['mode'], retrieval['rerank_status'], len(fused), time.time() - t0)
 
         # --- Citation Verification ---
         t0 = time.time()
@@ -370,6 +390,12 @@ class PipelineService:
             'fatwa_boundary_triggered': False,
             'disclaimer': None,
         }
+        from .claim_verifier import (
+            REMOVED_STATUSES, apply_verification, claim_verification_enabled,
+            unchecked_result, verify_claims,
+        )
+        verification = unchecked_result()
+        verification_limited = False
         use_context = not answer or not extract_citations(answer)
         spans = citation_issues(answer, verified)
         if spans:
@@ -377,7 +403,29 @@ class PipelineService:
             safety['flagged_spans'] = [f"{s['text']} — {s['reason']}" for s in spans]
             use_context = True
 
-        if not use_context:
+        if not use_context and claim_verification_enabled():
+            t0 = time.time()
+            verification = verify_claims(answer, verified)
+            pipeline_meta['llm_calls'] += 1
+            claims = verification['claims']
+            flagged = [c for c in claims if c['status'] in REMOVED_STATUSES]
+            safety['hallucination_detected'] = bool(flagged)
+            safety['flagged_spans'] = [f"{c['text']} — {c['reason']}" for c in flagged]
+            answer, changes = apply_verification(answer, verification)
+            # Publish only if cited, verified content survives and the
+            # rewritten answer still passes the citation allowlist.
+            grounded_claims = [
+                c for c in claims
+                if c['citations'] and c['status'] in ('supported', 'partially_supported', 'interpretation')
+            ]
+            use_context = (
+                not verification['checked'] or not grounded_claims
+                or not extract_citations(answer) or bool(citation_issues(answer, verified))
+            )
+            verification_limited = any(c['status'] not in ('supported', 'interpretation') for c in claims)
+            print(f"[pipeline] claim verification: checked={verification['checked']} summary={verification['summary']} removed={len(changes)} in {time.time() - t0:.2f}s", flush=True)
+            logger.info("claim verification: checked=%s removed=%d elapsed=%.2fs", verification['checked'], len(changes), time.time() - t0)
+        elif not use_context:
             from .hallucination_detector import detect_hallucinations
             t0 = time.time()
             h_result = detect_hallucinations(answer, verified)
@@ -397,7 +445,7 @@ class PipelineService:
         if use_context:
             answer = self._context_answer(verified, language)
             pipeline_meta['answer_mode'] = 'context_only' if verified else 'no_evidence'
-        elif not evidence_sufficient:
+        elif not evidence_sufficient or verification_limited:
             answer = f"{notices['limited']}\n\n{answer}"
             pipeline_meta['answer_mode'] = 'partial'
         else:
@@ -413,6 +461,16 @@ class PipelineService:
             safety['fatwa_boundary_triggered'] = fb_result['triggered']
             safety['disclaimer'] = fb_result.get('disclaimer')
             print(f"[pipeline] fatwa boundary check: triggered={fb_result['triggered']} in {time.time() - t0:.2f}s", flush=True)
+
+        # --- Retrieved passages that may differ (described, never resolved) ---
+        from .contradiction_detector import contradiction_detection_enabled, detect_contradictions
+        contradictions, contradictions_checked = [], False
+        if contradiction_detection_enabled() and len({c['metadata']['source_tag'] for c in verified}) >= 2:
+            t0 = time.time()
+            contradictions, contradictions_checked = detect_contradictions(query, verified)
+            pipeline_meta['llm_calls'] += 1
+            print(f"[pipeline] contradiction check: checked={contradictions_checked} groups={len(contradictions)} in {time.time() - t0:.2f}s", flush=True)
+            logger.info("contradiction check: checked=%s groups=%d elapsed=%.2fs", contradictions_checked, len(contradictions), time.time() - t0)
 
         # --- Assemble response ---
         sources = verified
@@ -442,6 +500,11 @@ class PipelineService:
             'sources': source_serialized,
             'citations': citations,
             'safety': safety,
+            'verification': {
+                **verification,
+                'contradictions': contradictions,
+                'contradictions_checked': contradictions_checked,
+            },
             'pipeline_meta': {
                 **pipeline_meta,
                 'elapsed': elapsed,

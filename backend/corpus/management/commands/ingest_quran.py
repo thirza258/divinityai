@@ -17,6 +17,7 @@ from corpus.bm25_index import BM25Index
 from corpus.ingestion import load_quran_corpus
 from corpus.models import IngestedCollection
 from chroma.chroma_utils import add_documents, get_or_create_collection
+from knowledge.keys import content_hash, quran_key
 from retrieval.dense_rag import OllamaEmbeddingFunction, QURAN_COLLECTION
 
 logger = logging.getLogger(__name__)
@@ -95,7 +96,7 @@ class Command(BaseCommand):
                 # The document text for embedding is the Arabic text
                 document = text_ar
                 documents.append(document)
-                metadatas.append({
+                metadata = {
                     'source_tag': ayah.get('source_tag', f"Q {ayah['surah_number']}:{ayah['ayah_number']}"),
                     'corpus': 'quran',
                     'surah_number': ayah.get('surah_number'),
@@ -105,7 +106,14 @@ class Command(BaseCommand):
                     'juz': ayah.get('juz'),
                     'text_ar': text_ar,
                     'text_en': text_en,
-                })
+                    # Traceability to the canonical knowledge DB (see knowledge.keys)
+                    'content_hash': content_hash(text_ar),
+                }
+                try:
+                    metadata['canonical_id'] = quran_key(ayah['surah_number'], ayah['ayah_number'])
+                except (TypeError, ValueError):
+                    logger.warning("No canonical_id for Quran document %s", doc_id)
+                metadatas.append(metadata)
                 ids.append(doc_id)
 
                 # Prepare BM25 document (normalized Arabic for indexing)

@@ -592,4 +592,97 @@ describe('App', () => {
       expect(input).not.toBeDisabled();
     });
   });
+
+  // =========================================================================
+  // Claim verification
+  // =========================================================================
+
+  // Synthetic placeholder passages and tags, not Quran or Hadith text.
+  const verifiedAnswer = {
+    answer: 'Travellers rest at the blue well. [Q 901:1]',
+    sources: [],
+    citations: ['Q 901:1'],
+    intent: 'general',
+    safety: {},
+    pipeline_meta: {},
+    verification: {
+      checked: true,
+      claims: [
+        { text: 'Travellers rest at the blue well. [Q 901:1]', status: 'supported', citations: ['Q 901:1'], supporting_sources: ['Q 901:1'], reason: 'Passage A says this.' },
+        { text: 'Resting guarantees wealth.', status: 'unsupported', citations: [], supporting_sources: [], reason: 'States a fact without citing a retrieved passage.' },
+        { text: 'This suggests rest is valued.', status: 'interpretation', citations: [], supporting_sources: ['Q 901:1'], reason: '' },
+      ],
+      summary: { supported: 1, partially_supported: 0, contradicted: 0, unsupported: 1, interpretation: 1, requires_scholarly_review: 0 },
+      contradictions: [
+        { group_id: 'g1', sources: ['Q 901:1', 'Q 901:2'], kind: 'genuine_disagreement', summary: 'The passages name different times for resting.', notes: '' },
+      ],
+      contradictions_checked: true,
+    },
+  };
+
+  async function ask(response) {
+    const user = userEvent.setup();
+    mockQuery(() => Promise.resolve(jsonResponse(response)));
+    await renderApp();
+    await user.type(screen.getByPlaceholderText(/Ask about the Quran or Hadith/), 'test');
+    await user.click(screen.getByRole('button', { name: /Ask/i }));
+  }
+
+  it('shows claim statuses, counts, and the not-a-certification note', async () => {
+    await ask(verifiedAnswer);
+    expect(await screen.findByText('Verification (3 claims checked)')).toBeInTheDocument();
+    expect(screen.getByText('Supported by cited passage: 1')).toBeInTheDocument();
+    expect(screen.getByText('Not supported by retrieved passages: 1')).toBeInTheDocument();
+    expect(screen.getByText('Interpretation: 1')).toBeInTheDocument();
+    expect(screen.queryByText(/Contradicted by a retrieved passage/)).not.toBeInTheDocument();
+    expect(screen.getByText('Resting guarantees wealth.')).toBeInTheDocument();
+    expect(screen.getByText('States a fact without citing a retrieved passage.')).toBeInTheDocument();
+    expect(screen.getByText(/removed from the answer/)).toBeInTheDocument();
+    expect(screen.getByText(/not a certification of religious correctness/)).toBeInTheDocument();
+  });
+
+  it('lists differing passages neutrally with their source tags', async () => {
+    await ask(verifiedAnswer);
+    expect(await screen.findByText('Retrieved passages differ (1)')).toBeInTheDocument();
+    expect(screen.getByText('Q 901:1 · Q 901:2')).toBeInTheDocument();
+    expect(screen.getByText('The passages name different times for resting.')).toBeInTheDocument();
+    expect(screen.getByText(/does not decide between them/)).toBeInTheDocument();
+  });
+
+  it('says when verification could not be completed', async () => {
+    await ask({
+      ...verifiedAnswer,
+      verification: { checked: false, claims: [], summary: {}, contradictions: [], contradictions_checked: false },
+    });
+    expect(await screen.findByText('Verification (not completed)')).toBeInTheDocument();
+    expect(screen.getByText(/could not be checked automatically/)).toBeInTheDocument();
+    expect(screen.queryByText(/Retrieved passages differ/)).not.toBeInTheDocument();
+  });
+
+  it('renders no verification section for answers without verification', async () => {
+    await ask({ ...verifiedAnswer, verification: undefined });
+    expect(await screen.findAllByText(/Travellers rest at the blue well/)).not.toHaveLength(0);
+    expect(screen.queryByText(/^Verification/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Retrieved passages differ/)).not.toBeInTheDocument();
+  });
+
+  it('shows verification again when a saved conversation is reopened', async () => {
+    const user = userEvent.setup();
+    const chat = { id: 'chat-1', title: 'Synthetic chat', language: 'en', updated_at: '2026-09-17T10:00:00Z' };
+    mockFetch.mockImplementation((url) => {
+      const path = new URL(String(url), 'http://localhost').pathname;
+      const body = path.endsWith('/auth/session') ? { user: { id: 7, name: 'Reader', email: 'r@example.com', memory_enabled: false }, csrf_token: 't' }
+        : path.endsWith('/conversations') ? { results: [chat], count: 1, next: null }
+        : path.endsWith('/conversations/chat-1') ? { ...chat, messages: [
+          { role: 'user', content: 'When do travellers rest?', response: {} },
+          { role: 'assistant', content: verifiedAnswer.answer, response: verifiedAnswer },
+        ] }
+        : { status: 'ok', checks: {} };
+      return Promise.resolve(jsonResponse(body));
+    });
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Open Synthetic chat' }));
+    expect(await screen.findByText('Verification (3 claims checked)')).toBeInTheDocument();
+    expect(screen.getByText('Retrieved passages differ (1)')).toBeInTheDocument();
+  });
 });

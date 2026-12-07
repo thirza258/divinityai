@@ -17,6 +17,7 @@ from corpus.bm25_index import BM25Index
 from corpus.ingestion import load_hadith_corpus
 from corpus.models import IngestedCollection
 from chroma.chroma_utils import add_documents, get_or_create_collection
+from knowledge.keys import content_hash, hadith_key
 from retrieval.dense_rag import OllamaEmbeddingFunction, HADITH_COLLECTION
 
 logger = logging.getLogger(__name__)
@@ -104,7 +105,7 @@ class Command(BaseCommand):
                 text_en = hadith.get('text_en', '')
                 document = text_ar
                 documents.append(document)
-                metadatas.append({
+                metadata = {
                     'source_tag': hadith.get('source_tag', f"C {collection_name}/{hadith_number}"),
                     'corpus': 'hadith',
                     'collection': collection_name,
@@ -115,7 +116,14 @@ class Command(BaseCommand):
                     'grade': hadith.get('grade', ''),
                     'text_ar': text_ar,
                     'text_en': text_en,
-                })
+                    # Traceability to the canonical knowledge DB (see knowledge.keys)
+                    'content_hash': content_hash(text_ar),
+                }
+                try:
+                    metadata['canonical_id'] = hadith_key(collection_name, hadith_number)
+                except ValueError:
+                    logger.warning("No canonical_id for Hadith document %s", doc_id)
+                metadatas.append(metadata)
                 ids.append(doc_id)
 
                 bm25_docs.append({

@@ -3,11 +3,13 @@ BM25 index — build, persist, and query using rank_bm25.
 
 The index operates on pre-normalized Arabic text.  The caller is
 responsible for calling :func:`corpus.arabic_utils.normalize_arabic`
-before passing text to :meth:`BM25Index.build` or :meth:`BM25Index.retrieve`.
+before passing text to :meth:`BM25Index.build`.
 
-Tokenization is whitespace-split on the normalized text, which works
-well for Arabic because Arabic script is already space-delimited
-for words and BM25 is a bag-of-words model.
+Both documents and queries go through :func:`corpus.arabic_utils.tokenize`
+(search folding + whitespace split), which is idempotent on normalized
+text.  Arabic script is already space-delimited for words and BM25 is a
+bag-of-words model.  Indexes pickled before this tokenizer existed must be
+rebuilt (``manage.py build_indexes``) so document and query tokens agree.
 """
 
 import logging
@@ -17,7 +19,7 @@ from typing import List, Tuple
 
 from rank_bm25 import BM25Okapi
 
-from .arabic_utils import normalize_arabic
+from .arabic_utils import tokenize
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +46,7 @@ class BM25Index:
         """
         self._doc_ids = [doc['id'] for doc in documents]
         self._corpus_map = {doc['id']: i for i, doc in enumerate(documents)}
-        tokenized_corpus = [doc['text_normalized'].split() for doc in documents]
+        tokenized_corpus = [tokenize(doc['text_normalized']) for doc in documents]
         self._bm25 = BM25Okapi(tokenized_corpus)
         logger.info("Built BM25 index with %d documents", len(self._doc_ids))
 
@@ -89,8 +91,7 @@ class BM25Index:
         if self._bm25 is None:
             raise RuntimeError("BM25 index not built or loaded — call build() or load() first")
 
-        normalized = normalize_arabic(query)
-        tokens = normalized.split()
+        tokens = tokenize(query)
         if not tokens:
             return []
 

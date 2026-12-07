@@ -99,6 +99,7 @@ export default defineConfig(({ mode }) => {
           salah: resolve(process.cwd(), "salah.html"),
           privacy: resolve(process.cwd(), "privacy.html"),
           terms: resolve(process.cwd(), "terms.html"),
+          library: resolve(process.cwd(), "library.html"),
         },
       },
     },

@@ -109,6 +109,8 @@ INSTALLED_APPS = [
     'corpus',
     'qa',
     'accounts',
+    'knowledge',
+    'library',
 ]
 
 MIDDLEWARE = [
@@ -145,11 +147,42 @@ WSGI_APPLICATION = 'backend.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+def _database_from_url(url: str) -> dict:
+    """Parse ``postgres://user:password@host:port/name?sslmode=require``."""
+    from urllib.parse import parse_qsl, unquote, urlsplit
+
+    parts = urlsplit(url)
+    if parts.scheme not in ('postgres', 'postgresql'):
+        raise ValueError(f"Unsupported DATABASE_URL scheme {parts.scheme!r}; use postgres://")
+    return {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': unquote(parts.path.lstrip('/')),
+        'USER': unquote(parts.username or ''),
+        'PASSWORD': unquote(parts.password or ''),
+        'HOST': parts.hostname or '',
+        'PORT': str(parts.port or ''),
+        'OPTIONS': dict(parse_qsl(parts.query)),
+    }
+
+
+# PostgreSQL is opt-in via DATABASE_URL; otherwise SQLite at DATABASE_PATH.
 DATABASES = {
-    'default': {
+    'default': _database_from_url(os.environ['DATABASE_URL']) if os.getenv('DATABASE_URL') else {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': _resolve_path_env("DATABASE_PATH", BASE_DIR / 'db.sqlite3'),
     }
+}
+
+
+# Django REST framework: rates for scoped throttles only.  No
+# DEFAULT_THROTTLE_CLASSES are set, so endpoints without a throttle_scope
+# stay unthrottled.  The public explorer does not authenticate, so its
+# search rates apply per client IP.
+REST_FRAMEWORK = {
+    'DEFAULT_THROTTLE_RATES': {
+        'quran_search': os.getenv('QURAN_SEARCH_THROTTLE_RATE', '60/min'),
+        'hadith_search': os.getenv('HADITH_SEARCH_THROTTLE_RATE', '60/min'),
+    },
 }
 
 

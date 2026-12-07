@@ -48,10 +48,12 @@ jobs:
               chroma \
               corpus \
               generation \
-              qa.tests \
+              qa \
               qa.integration_tests \
               retrieval \
-              router
+              router \
+              knowledge \
+              library
 
       - name: Run backend tests (summary)
         if: always()
@@ -68,10 +70,12 @@ jobs:
               chroma \
               corpus \
               generation \
-              qa.tests \
+              qa \
               qa.integration_tests \
               retrieval \
-              router
+              router \
+              knowledge \
+              library
 
   # =========================================================================
   # Frontend tests — Vitest + React Testing Library in Docker

@@ -70,6 +70,92 @@ function formatMessage(text) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Verification panel                                                  */
+/* ------------------------------------------------------------------ */
+
+const CLAIM_STATUS = {
+  supported: ["Supported by cited passage", "bg-islam-50 text-islam-800 border-islam-300"],
+  partially_supported: ["Partially supported", "bg-gold-50 text-gold-800 border-gold-300"],
+  unsupported: ["Not supported by retrieved passages", "bg-red-50 text-red-800 border-red-300"],
+  contradicted: ["Contradicted by a retrieved passage", "bg-red-50 text-red-800 border-red-300"],
+  interpretation: ["Interpretation", "bg-dune-100 text-dune-700 border-dune-300"],
+  requires_scholarly_review: ["Needs scholarly review", "bg-gold-50 text-gold-800 border-gold-300"],
+};
+
+const DIFFERENCE_KIND = {
+  genuine_disagreement: "The passages state different things on this point",
+  complementary: "The passages explain different aspects",
+  context_difference: "The passages address different situations",
+};
+
+const VERIFICATION_NOTE =
+  "This is an automated check of the answer against the retrieved passages only. It is not a certification of religious correctness.";
+
+function Verification({ verification }) {
+  const claims = verification.claims || [];
+  const groups = verification.contradictions || [];
+  const counts = Object.entries(verification.summary || {}).filter(([status, count]) => count > 0 && CLAIM_STATUS[status]);
+  const removed = claims.some((claim) => claim.status === "unsupported" || claim.status === "contradicted");
+  return (
+    <>
+      <details className="mt-2 text-xs">
+        <summary className="cursor-pointer text-dune-500 font-semibold tracking-wide hover:text-dune-700">
+          Verification ({verification.checked ? `${claims.length} ${claims.length === 1 ? "claim" : "claims"} checked` : "not completed"})
+        </summary>
+        <div className="mt-2 space-y-2">
+          <p className="text-dune-500 italic">{VERIFICATION_NOTE}</p>
+          {!verification.checked && <p className="text-dune-600">The claims in this answer could not be checked automatically.</p>}
+          {removed && <p className="text-dune-600">Claims marked not supported or contradicted were removed from the answer.</p>}
+          {counts.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {counts.map(([status, count]) => (
+                <span key={status} className={`px-1.5 py-0.5 border ${CLAIM_STATUS[status][1]}`}>
+                  {CLAIM_STATUS[status][0]}: {count}
+                </span>
+              ))}
+            </div>
+          )}
+          {claims.length > 0 && (
+            <ul className="space-y-2 max-h-48 overflow-y-auto">
+              {claims.map((claim, j) => (
+                <li key={j} className="bg-dune-100 p-2 border border-dune-200">
+                  <span className={`inline-block px-1.5 py-0.5 border font-semibold ${CLAIM_STATUS[claim.status]?.[1] || ""}`}>
+                    {CLAIM_STATUS[claim.status]?.[0] || claim.status}
+                  </span>
+                  <div className="text-dune-700 mt-1">{formatMessage(claim.text)}</div>
+                  {claim.reason && <div className="text-dune-500 mt-1">{claim.reason}</div>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </details>
+
+      {groups.length > 0 && (
+        <details className="mt-2 text-xs">
+          <summary className="cursor-pointer text-dune-500 font-semibold tracking-wide hover:text-dune-700">
+            Retrieved passages differ ({groups.length})
+          </summary>
+          <div className="mt-2 space-y-2">
+            <p className="text-dune-500 italic">
+              These passages are listed as retrieved. This check does not decide between them. For guidance, consult a qualified scholar.
+            </p>
+            {groups.map((group) => (
+              <div key={group.group_id} className="bg-dune-100 p-2 border border-dune-200">
+                <div className="text-gold-700 font-semibold">{group.sources.join(" · ")}</div>
+                {DIFFERENCE_KIND[group.kind] && <div className="text-dune-500">{DIFFERENCE_KIND[group.kind]}</div>}
+                <div className="text-dune-700 mt-1">{group.summary}</div>
+                {group.notes && <div className="text-dune-500 mt-1">{group.notes}</div>}
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* App                                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -240,6 +326,7 @@ export default function App() {
         citations: data.citations || [],
         intent: data.intent || "general",
         safety: data.safety || {},
+        verification: data.verification,
         meta: data.pipeline_meta || {},
       };
       setMessages((prev) => [...prev, botMsg]);
@@ -320,6 +407,8 @@ export default function App() {
           <span className="flex items-center gap-1">
             <Star /> Sources: Quran &amp; Authentic Hadith
           </span>
+          <span className="hidden sm:inline">•</span>
+          <a href="/library.html#/quran" className="underline underline-offset-4 hover:text-white">Browse Quran &amp; Hadith</a>
           <span className="hidden sm:inline">•</span>
           <span>Not a fatwa-issuing system</span>
           <span className="hidden sm:inline">•</span>
@@ -513,6 +602,9 @@ export default function App() {
                       </div>
                     </details>
                   )}
+
+                  {/* Claim verification (absent on older saved messages) */}
+                  {msg.verification && <Verification verification={msg.verification} />}
 
                   {/* Safety disclaimer */}
                   {msg.safety?.disclaimer && (

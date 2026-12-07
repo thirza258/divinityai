@@ -82,6 +82,7 @@ services:
       - ./frontend/salah.html:/app/salah.html
       - ./frontend/privacy.html:/app/privacy.html
       - ./frontend/terms.html:/app/terms.html
+      - ./frontend/library.html:/app/library.html
       - ./frontend/vite.config.js:/app/vite.config.js
     depends_on:
       - backend

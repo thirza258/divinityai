@@ -11,12 +11,14 @@ from qa.serializers import (
     QueryRequestSerializer,
     QueryResponseSerializer,
     SafetyResultSerializer,
+    SourceSerializer,
 )
 from qa.intent_router import classify_intent
 from qa.evidence_checker import check_evidence_sufficiency
 from qa.hallucination_detector import detect_hallucinations
 from qa import pipeline as pipeline_module
 from qa.pipeline import PipelineService
+from qa.test_verification import judge_reply
 from retrieval import citation_verifier
 from retrieval.citation_verifier import load_canonical_corpus
 
@@ -225,6 +227,14 @@ class SerializerTests(TestCase):
         serializer = QueryRequestSerializer(data=data)
         self.assertTrue(serializer.is_valid())
 
+    def test_source_without_dense_distance_is_valid(self):
+        # Passages found only by BM25 carry no vector distance.
+        source = {
+            'source_tag': 'Q 1:1', 'corpus': 'quran', 'text_ar': '', 'text_en': 'synthetic',
+            'verification_status': 'exact', 'retrieval_score': None,
+        }
+        self.assertTrue(SourceSerializer(data=source).is_valid())
+
     def test_missing_query(self):
         serializer = QueryRequestSerializer(data={"language": "en"})
         self.assertFalse(serializer.is_valid())
@@ -386,6 +396,11 @@ class PipelineIntegrationTests(TestCase):
         }))
         checker.start()
         self.addCleanup(checker.stop)
+        for target, kwargs in [('qa.claim_verifier.generate', {'side_effect': judge_reply()}),
+                               ('qa.contradiction_detector.generate', {'return_value': '{"groups": []}'})]:
+            model = patch(target, **kwargs)
+            model.start()
+            self.addCleanup(model.stop)
 
     def tearDown(self):
         """Reset pipeline globals after each test."""
@@ -789,9 +804,10 @@ class GroundedAnswerFlowTests(TestCase):
         self.chunk = self._chunk(SAMPLE_QURAN[1])
         self.retrieval = self._mock('qa.pipeline.retrieve_dense_all_corpora', [self.chunk])
         self.generation = self._mock('qa.pipeline.generate', MOCK_GENERATED_ANSWER)
-        self.validator = self._mock('qa.hallucination_detector.generate', json.dumps({
-            'hallucinated': False, 'flagged_spans': [],
-        }))
+        # Claim verification is the grounding validator (qa.claim_verifier).
+        self.validator = self._mock('qa.claim_verifier.generate', None)
+        self.validator.side_effect = judge_reply()
+        self._mock('qa.contradiction_detector.generate', '{"groups": []}')
         self.intent = self._mock('qa.intent_router.classify_intent', {
             'type': 'quran_verse', 'confidence': 0.9,
         })
@@ -898,17 +914,17 @@ class GroundedAnswerFlowTests(TestCase):
         self.assertNotIn('Q 2:255', self.generation.call_args.kwargs['system'])
 
     def test_uncited_and_unsupported_claims_are_replaced_in_both_phases(self):
+        # Claim verification removes the unsupported claim and keeps the
+        # verified one as a qualified partial answer.
         self.generation.return_value = (
             'Seek help through patience. [Q 2:153] This guarantees financial success.'
         )
-        self.validator.return_value = json.dumps({
-            'hallucinated': True,
-            'flagged_spans': [{'text': 'guarantees financial success', 'reason': 'Unsupported claim'}],
-        })
         for phase in [1, 2]:
             with self.subTest(phase=phase):
                 result = PipelineService(phase=phase).run('What is patience?')
-                self.assert_context_answer(result)
+                self.assertIn('Seek help through patience. [Q 2:153]', result['answer'])
+                self.assertIn('cannot establish a complete answer', result['answer'])
+                self.assertEqual(result['pipeline_meta']['answer_mode'], 'partial')
                 self.assertNotIn('financial success', result['answer'])
                 self.assertTrue(result['safety']['hallucination_detected'])
 

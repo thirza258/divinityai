@@ -6,6 +6,9 @@ Matches the data models defined in PRD §8.
 
 from rest_framework import serializers
 
+from .claim_verifier import CLAIM_STATUSES
+from .contradiction_detector import KINDS
+
 
 class QueryRequestSerializer(serializers.Serializer):
     query = serializers.CharField(required=True, min_length=1, max_length=2000)
@@ -27,7 +30,8 @@ class SourceSerializer(serializers.Serializer):
     verification_status = serializers.ChoiceField(
         choices=['exact', 'normalized', 'fuzzy', 'semantic', 'hallucinated', 'unknown']
     )
-    retrieval_score = serializers.FloatField()
+    # Null for passages found only by BM25, which have no vector distance.
+    retrieval_score = serializers.FloatField(allow_null=True)
 
 
 class SafetyResultSerializer(serializers.Serializer):
@@ -37,6 +41,30 @@ class SafetyResultSerializer(serializers.Serializer):
     disclaimer = serializers.CharField(allow_null=True, default=None)
 
 
+class ClaimSerializer(serializers.Serializer):
+    text = serializers.CharField(trim_whitespace=False)
+    status = serializers.ChoiceField(choices=CLAIM_STATUSES)
+    citations = serializers.ListField(child=serializers.CharField())
+    supporting_sources = serializers.ListField(child=serializers.CharField())
+    reason = serializers.CharField(allow_blank=True)
+
+
+class ContradictionSerializer(serializers.Serializer):
+    group_id = serializers.CharField()
+    sources = serializers.ListField(child=serializers.CharField())
+    summary = serializers.CharField()
+    kind = serializers.ChoiceField(choices=KINDS)
+    notes = serializers.CharField(allow_blank=True)
+
+
+class VerificationSerializer(serializers.Serializer):
+    checked = serializers.BooleanField()
+    claims = ClaimSerializer(many=True)
+    summary = serializers.DictField(child=serializers.IntegerField())
+    contradictions = ContradictionSerializer(many=True)
+    contradictions_checked = serializers.BooleanField()
+
+
 class QueryResponseSerializer(serializers.Serializer):
     query = serializers.CharField()
     intent = serializers.CharField(default='general')
@@ -44,4 +72,6 @@ class QueryResponseSerializer(serializers.Serializer):
     sources = SourceSerializer(many=True)
     citations = serializers.ListField(child=serializers.CharField())
     safety = SafetyResultSerializer()
+    # Absent on out-of-scope and error responses, and on older saved messages.
+    verification = VerificationSerializer(required=False)
     pipeline_meta = serializers.DictField()

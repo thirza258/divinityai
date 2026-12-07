@@ -17,6 +17,9 @@ from qa.views import CorpusStatsView, HealthView, QueryView
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include('accounts.urls')),
+    path("api/v1/knowledge/", include('knowledge.urls')),
+    path("api/v1/", include('knowledge.public_urls')),
+    path("api/v1/library/", include('library.urls')),
 
     # ------------------------------------------------------------------
     # ChromaDB — Collections
