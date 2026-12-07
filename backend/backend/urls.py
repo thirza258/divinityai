@@ -20,6 +20,7 @@ urlpatterns = [
     path("api/v1/knowledge/", include('knowledge.urls')),
     path("api/v1/", include('knowledge.public_urls')),
     path("api/v1/library/", include('library.urls')),
+    path("api/v1/utilities/", include('utilities.urls')),
 
     # ------------------------------------------------------------------
     # ChromaDB — Collections

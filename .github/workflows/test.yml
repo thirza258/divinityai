@@ -53,7 +53,8 @@ jobs:
               retrieval \
               router \
               knowledge \
-              library
+              library \
+              utilities
 
       - name: Run backend tests (summary)
         if: always()
@@ -75,7 +76,8 @@ jobs:
               retrieval \
               router \
               knowledge \
-              library
+              library \
+              utilities
 
   # =========================================================================
   # Frontend tests — Vitest + React Testing Library in Docker

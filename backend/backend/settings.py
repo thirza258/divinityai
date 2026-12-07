@@ -111,6 +111,7 @@ INSTALLED_APPS = [
     'accounts',
     'knowledge',
     'library',
+    'utilities',
 ]
 
 MIDDLEWARE = [
