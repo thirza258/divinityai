@@ -14,6 +14,65 @@ PRICE = {'max_digits': 14, 'decimal_places': 4, 'min_value': Decimal('0.0001'), 
 NISAB_GRAMS = {'max_digits': 8, 'decimal_places': 3, 'min_value': Decimal('0.001')}
 
 
+class PrayerQuerySerializer(serializers.Serializer):
+    date = serializers.DateField(required=False)
+    latitude = serializers.FloatField(min_value=-90, max_value=90)
+    longitude = serializers.FloatField(min_value=-180, max_value=180)
+    timezone = serializers.CharField(max_length=64, required=False, allow_blank=True)
+    method = serializers.CharField(max_length=32, required=False, allow_blank=True)
+    school = serializers.ChoiceField(['standard', 'hanafi'], required=False, default='standard')
+    high_latitude = serializers.ChoiceField(['none', 'middle_of_night', 'one_seventh', 'angle_based'],
+                                            required=False, allow_blank=True)
+    fajr_angle = serializers.FloatField(min_value=0, max_value=30, required=False, allow_null=True)
+    isha_angle = serializers.FloatField(min_value=0, max_value=30, required=False, allow_null=True)
+    isha_minutes = serializers.IntegerField(min_value=0, max_value=180, required=False, allow_null=True)
+    maghrib_angle = serializers.FloatField(min_value=0, max_value=30, required=False, allow_null=True)
+    maghrib_minutes = serializers.IntegerField(min_value=0, max_value=60, required=False, allow_null=True)
+
+
+class PrayerMonthQuerySerializer(PrayerQuerySerializer):
+    year = serializers.IntegerField(min_value=1900, max_value=2100)
+    month = serializers.IntegerField(min_value=1, max_value=12)
+
+
+class QiblaQuerySerializer(serializers.Serializer):
+    latitude = serializers.FloatField(min_value=-90, max_value=90)
+    longitude = serializers.FloatField(min_value=-180, max_value=180)
+
+
+class HijriQuerySerializer(serializers.Serializer):
+    date = serializers.DateField(required=False)
+    convention = serializers.ChoiceField(['islamic-umalqura', 'islamic-civil'], required=False,
+                                         default='islamic-umalqura')
+    adjustment = serializers.IntegerField(min_value=-2, max_value=2, required=False, default=0)
+
+
+class HijriConversionSerializer(serializers.Serializer):
+    direction = serializers.ChoiceField(['g2h', 'h2g'], default='g2h')
+    date = serializers.DateField(required=False)
+    year = serializers.IntegerField(min_value=1, max_value=1600, required=False)
+    month = serializers.IntegerField(min_value=1, max_value=12, required=False)
+    day = serializers.IntegerField(min_value=1, max_value=30, required=False)
+    convention = serializers.ChoiceField(['islamic-umalqura', 'islamic-civil'], required=False,
+                                         default='islamic-umalqura')
+    adjustment = serializers.IntegerField(min_value=-2, max_value=2, required=False, default=0)
+
+    def validate(self, attrs):
+        if attrs.get('direction') == 'h2g':
+            missing = [key for key in ('year', 'month', 'day') if attrs.get(key) is None]
+            if missing:
+                raise serializers.ValidationError({key: 'This field is required for h2g.' for key in missing})
+        return attrs
+
+
+class HijriMonthSerializer(serializers.Serializer):
+    year = serializers.IntegerField(min_value=1, max_value=1600)
+    month = serializers.IntegerField(min_value=1, max_value=12)
+    convention = serializers.ChoiceField(['islamic-umalqura', 'islamic-civil'], required=False,
+                                         default='islamic-umalqura')
+    adjustment = serializers.IntegerField(min_value=-2, max_value=2, required=False, default=0)
+
+
 class PreferenceSerializer(serializers.Serializer):
     prayer_method = serializers.ChoiceField(PRAYER_METHOD_IDS, required=False)
     asr_school = serializers.ChoiceField(['standard', 'hanafi'], required=False)

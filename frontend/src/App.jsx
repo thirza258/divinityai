@@ -410,6 +410,12 @@ export default function App() {
           <span className="hidden sm:inline">•</span>
           <a href="/library.html#/quran" className="underline underline-offset-4 hover:text-white">Browse Quran &amp; Hadith</a>
           <span className="hidden sm:inline">•</span>
+          <a href="/research.html" className="underline underline-offset-4 hover:text-white">Research</a>
+          <span className="hidden sm:inline">•</span>
+          <a href="/learn.html" className="underline underline-offset-4 hover:text-white">Learn</a>
+          <span className="hidden sm:inline">•</span>
+          <a href="/tools.html" className="underline underline-offset-4 hover:text-white">Tools</a>
+          <span className="hidden sm:inline">•</span>
           <span>Not a fatwa-issuing system</span>
           <span className="hidden sm:inline">•</span>
           <span className="flex items-center gap-1">

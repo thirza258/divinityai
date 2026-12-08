@@ -52,7 +52,18 @@ services:
       - OPENROUTER_CLASSIFIER_MODEL=${OPENROUTER_CLASSIFIER_MODEL:-openrouter/free}
       - OPENROUTER_EVIDENCE_CHECK_MODEL=${OPENROUTER_EVIDENCE_CHECK_MODEL:-openrouter/free}
       - OPENROUTER_HALLUCINATION_MODEL=${OPENROUTER_HALLUCINATION_MODEL:-openrouter/free}
-    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             gunicorn backend.wsgi:application --bind 0.0.0.0:8000
+               --workers ${GUNICORN_WORKERS:-2} --timeout 180
+               --access-logfile - --error-logfile -"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/v1/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
     volumes:
       - ./backend:/app/backend
     restart: always
@@ -83,6 +94,10 @@ services:
       - ./frontend/privacy.html:/app/privacy.html
       - ./frontend/terms.html:/app/terms.html
       - ./frontend/library.html:/app/library.html
+      - ./frontend/account.html:/app/account.html
+      - ./frontend/research.html:/app/research.html
+      - ./frontend/learn.html:/app/learn.html
+      - ./frontend/tools.html:/app/tools.html
       - ./frontend/vite.config.js:/app/vite.config.js
     depends_on:
       - backend

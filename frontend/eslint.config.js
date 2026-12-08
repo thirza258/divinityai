@@ -17,5 +17,11 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      // Data-loading effects intentionally set loading/result state. The rule
+      // cannot distinguish that from a synchronous render cascade and flags
+      // every async loader in the dataset pages; exhaustive-deps remains on.
+      'react-hooks/set-state-in-effect': 'off',
+    },
   },
 ])

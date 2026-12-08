@@ -75,6 +75,30 @@ restart: ## Restart all services
 	@echo "🔄 Restarting services..."
 	$(COMPOSE) restart
 
+# ── Production ───────────────────────────────────────────────────────────────
+
+PROD_COMPOSE := $(DOCKER_COMPOSE) -f docker-compose.prod.yml
+
+.PHONY: prod-up
+prod-up: ## Build and start the production stack (Gunicorn + built frontend)
+	$(PROD_COMPOSE) up -d --build
+
+.PHONY: prod-down
+prod-down: ## Stop the production stack
+	$(PROD_COMPOSE) down
+
+.PHONY: prod-ps
+prod-ps: ## Show production stack status
+	$(PROD_COMPOSE) ps
+
+.PHONY: prod-logs
+prod-logs: ## Tail production backend logs
+	$(PROD_COMPOSE) logs -f backend
+
+.PHONY: prod-migrate
+prod-migrate: ## Run migrations in the production backend
+	$(PROD_COMPOSE) exec backend python manage.py migrate
+
 .PHONY: ps
 ps: ## Show running containers
 	$(COMPOSE) ps
@@ -132,10 +156,10 @@ shell-django: ## Open Django shell
 .PHONY: test
 test: ## Run all tests (backend + frontend)
 	@echo "🧪 Running backend tests..."
-	$(COMPOSE) exec -T backend python manage.py test --verbosity=2 accounts chroma corpus generation qa.tests qa.integration_tests retrieval router
+	$(COMPOSE) exec -T backend python manage.py test --verbosity=2 core accounts analytics chroma corpus generation qa qa.integration_tests retrieval router knowledge library research learning utilities
 	@echo ""
 	@echo "🧪 Running frontend tests..."
-	$(COMPOSE) exec -T frontend sh -c "npm ci && npm run test"
+	$(COMPOSE) exec -T frontend sh -c "npm ci && npm run test && npm run build"
 
 .PHONY: test-backend
 test-backend: ## Run Django tests only
@@ -143,7 +167,7 @@ test-backend: ## Run Django tests only
 
 .PHONY: test-backend-unit
 test-backend-unit: ## Run Django unit tests only
-	$(COMPOSE) exec backend python manage.py test --verbosity=2 accounts chroma corpus generation qa.tests retrieval router
+	$(COMPOSE) exec backend python manage.py test --verbosity=2 core accounts analytics chroma corpus generation qa retrieval router knowledge library research learning utilities
 
 .PHONY: test-backend-integration
 test-backend-integration: ## Run Django integration tests only

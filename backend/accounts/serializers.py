@@ -35,7 +35,29 @@ def account_data(user):
     return {
         'id': user.pk, 'name': user.first_name or user.email,
         'email': user.email, 'memory_enabled': profile.memory_enabled,
+        'email_verified': profile.email_verified, 'is_staff': user.is_staff,
     }
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=150)
+
+    def validate_email(self, value):
+        return value.lower()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    uid = serializers.CharField(max_length=64)
+    token = serializers.CharField(max_length=128)
+    password = serializers.CharField(max_length=128, trim_whitespace=False, write_only=True)
+
+
+class EmailVerifySerializer(serializers.Serializer):
+    token = serializers.CharField(max_length=512)
+
+
+class AccountDeleteSerializer(serializers.Serializer):
+    password = serializers.CharField(max_length=128, trim_whitespace=False, write_only=True)
 
 
 class ConversationSerializer(serializers.ModelSerializer):

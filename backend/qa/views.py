@@ -3,6 +3,7 @@ API views for the Islamic RAG query pipeline.
 """
 
 import logging
+import os
 import time
 
 from django.conf import settings
@@ -14,6 +15,7 @@ from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import NotAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from .serializers import QueryRequestSerializer, QueryResponseSerializer
@@ -138,11 +140,26 @@ def _pipeline_error_response(query: str) -> dict:
     }
 
 
+class QueryThrottle(SimpleRateThrottle):
+    """Per-account (or per-IP for guests) query rate limit."""
+
+    scope = 'query'
+    rate = os.getenv('QUERY_THROTTLE_RATE', '120/min')
+
+    def get_cache_key(self, request, view):
+        if request.user.is_authenticated:
+            ident = f'user:{request.user.pk}'
+        else:
+            ident = f'ip:{request.META.get("REMOTE_ADDR", "")}'
+        return self.cache_format % {'scope': self.scope, 'ident': ident}
+
+
 @method_decorator(never_cache, name='dispatch')
 class QueryView(APIView):
     """POST /api/v1/query — Run the full Islamic RAG pipeline."""
 
     authentication_classes = [SessionAuthentication]
+    throttle_classes = [QueryThrottle]
 
     def post(self, request):
         serializer = QueryRequestSerializer(data=request.data)

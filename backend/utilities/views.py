@@ -14,10 +14,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import inheritance, zakat
+from . import hijri, inheritance, prayer, qibla, zakat
 from .models import UtilityCalculation, UtilityPreference
 from .serializers import (
-    CalculationSerializer, InheritanceInputSerializer, PreferenceSerializer, ZakatInputSerializer,
+    CalculationSerializer, HijriConversionSerializer, HijriMonthSerializer, HijriQuerySerializer,
+    InheritanceInputSerializer, PrayerMonthQuerySerializer, PrayerQuerySerializer, PreferenceSerializer,
+    QiblaQuerySerializer, ZakatInputSerializer,
 )
 
 MAX_SAVED_CALCULATIONS = 100
@@ -92,6 +94,17 @@ class ConfigView(UtilityAPIView):
                 'limitations': zakat.LIMITATIONS,
                 'sources': zakat.SOURCES,
             },
+            'prayer': {
+                'methods': prayer.methods_catalogue(),
+                'asr_schools': list(prayer.ASR_SCHOOLS),
+                'high_latitude_rules': list(prayer.HIGH_LATITUDE_RULES),
+                'note': prayer.METHOD_NOTE,
+            },
+            'qibla': {
+                'kaaba': {'latitude': qibla.KAABA_LATITUDE, 'longitude': qibla.KAABA_LONGITUDE},
+                'note': qibla.NOTE,
+            },
+            'hijri': hijri.conventions_catalogue(),
         })
 
 
@@ -100,6 +113,125 @@ class ZakatCalculateView(UtilityAPIView):
 
     def post(self, request):
         return Response(run_calculation('zakat', request.data)[1])
+
+
+class PrayerTimesView(UtilityAPIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        serializer = PrayerQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            return Response(prayer.calculate(
+                data.get('date'), latitude=data['latitude'], longitude=data['longitude'],
+                timezone_name=data.get('timezone') or None, method=data.get('method') or 'mwl',
+                school=data.get('school') or 'standard', high_latitude=data.get('high_latitude') or None,
+                fajr_angle=data.get('fajr_angle'), isha_angle=data.get('isha_angle'),
+                isha_minutes=data.get('isha_minutes'), maghrib_angle=data.get('maghrib_angle'),
+                maghrib_minutes=data.get('maghrib_minutes'),
+            ))
+        except prayer.CalculationError as exc:
+            raise ValidationError({'detail': str(exc)})
+
+
+class PrayerMonthView(UtilityAPIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        serializer = PrayerMonthQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            return Response(prayer.calculate_month(
+                data['year'], data['month'], latitude=data['latitude'], longitude=data['longitude'],
+                timezone_name=data.get('timezone') or None, method=data.get('method') or 'mwl',
+                school=data.get('school') or 'standard', high_latitude=data.get('high_latitude') or None,
+                fajr_angle=data.get('fajr_angle'), isha_angle=data.get('isha_angle'),
+                isha_minutes=data.get('isha_minutes'), maghrib_angle=data.get('maghrib_angle'),
+                maghrib_minutes=data.get('maghrib_minutes'),
+            ))
+        except prayer.CalculationError as exc:
+            raise ValidationError({'detail': str(exc)})
+
+
+class QiblaView(UtilityAPIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        serializer = QiblaQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        try:
+            return Response(qibla.calculate(
+                serializer.validated_data['latitude'], serializer.validated_data['longitude'],
+            ))
+        except ValueError as exc:
+            raise ValidationError({'detail': str(exc)})
+
+
+class HijriTodayView(UtilityAPIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        serializer = HijriQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            return Response(hijri.today_view(
+                data.get('date'), convention=data.get('convention') or 'islamic-umalqura',
+                adjustment=data.get('adjustment') or 0,
+            ))
+        except hijri.ConversionError as exc:
+            raise ValidationError({'detail': str(exc)})
+
+
+class HijriConvertView(UtilityAPIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        serializer = HijriConversionSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            if data.get('direction') == 'h2g':
+                converted, method = hijri.hijri_to_gregorian(
+                    data['year'], data['month'], data['day'],
+                    data.get('convention') or 'islamic-umalqura', data.get('adjustment') or 0,
+                )
+                return Response({
+                    'hijri': {'year': data['year'], 'month': data['month'], 'day': data['day'],
+                              'month_name': hijri.MONTH_NAMES[data['month'] - 1],
+                              'month_name_ar': hijri.MONTH_NAMES_AR[data['month'] - 1]},
+                    'gregorian': converted.isoformat(),
+                    'convention': data.get('convention'),
+                    'adjustment_days': data.get('adjustment') or 0,
+                    'calculated': True,
+                    'method': method,
+                    'note': hijri.NOTE,
+                })
+            target = data.get('date') or timezone.localdate()
+            return Response(hijri.today_view(
+                target, convention=data.get('convention') or 'islamic-umalqura',
+                adjustment=data.get('adjustment') or 0,
+            ))
+        except hijri.ConversionError as exc:
+            raise ValidationError({'detail': str(exc)})
+
+
+class HijriMonthView(UtilityAPIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        serializer = HijriMonthSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            return Response(hijri.month_view(
+                data['year'], data['month'], convention=data.get('convention') or 'islamic-umalqura',
+                adjustment=data.get('adjustment') or 0,
+            ))
+        except hijri.ConversionError as exc:
+            raise ValidationError({'detail': str(exc)})
 
 
 class InheritanceCalculateView(UtilityAPIView):

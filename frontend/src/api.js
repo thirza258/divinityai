@@ -33,6 +33,7 @@ export async function apiRequest(path, { method = "GET", body, signal, timeoutMs
     if (!response.ok || !data) {
       const error = new Error(errorMessage(data, response.status));
       error.status = response.status;
+      error.data = data;
       throw error;
     }
     if (data.csrf_token) csrfToken = data.csrf_token;

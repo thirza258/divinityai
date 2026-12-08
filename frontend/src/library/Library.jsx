@@ -17,6 +17,9 @@ const NAV = [
   ["#/hadith", "Hadith", "hadith"],
   ["#/bookmarks", "Bookmarks", "bookmarks"],
   ["/chat.html", "AI Q&A", null],
+  ["/research.html", "Research", null],
+  ["/learn.html", "Learn", null],
+  ["/tools.html", "Tools", null],
 ];
 const SECTION = { quran: "quran", surah: "quran", juz: "quran", verse: "quran", search: "quran", hadith: "hadith", hadithDetail: "hadith", bookmarks: "bookmarks" };
 

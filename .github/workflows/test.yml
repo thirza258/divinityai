@@ -32,6 +32,15 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Check migrations are complete
+        run: |
+          docker run --rm \
+            -e DEBUG=True \
+            -e SECRET_KEY=test-key-for-ci \
+            -e CHROMA_CLIENT_SERVER_MODE=False \
+            divinityai-backend:test \
+            python manage.py makemigrations --check --dry-run
+
       - name: Run backend unit tests
         run: |
           docker run --rm \
@@ -45,6 +54,9 @@ jobs:
               --verbosity=2 \
               --parallel \
               --exclude-tag=slow \
+              core \
+              accounts \
+              analytics \
               chroma \
               corpus \
               generation \
@@ -54,6 +66,8 @@ jobs:
               router \
               knowledge \
               library \
+              research \
+              learning \
               utilities
 
       - name: Run backend tests (summary)
@@ -68,6 +82,9 @@ jobs:
             divinityai-backend:test \
             python manage.py test \
               --verbosity=1 \
+              core \
+              accounts \
+              analytics \
               chroma \
               corpus \
               generation \
@@ -77,6 +94,8 @@ jobs:
               router \
               knowledge \
               library \
+              research \
+              learning \
               utilities
 
   # =========================================================================
@@ -103,12 +122,12 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Run frontend tests
+      - name: Run frontend tests and build
         run: |
           docker run --rm \
             -e CI=true \
             divinityai-frontend:test \
-            sh -c "npm ci && npm run test"
+            sh -c "npm ci && npm run test && npm run build"
 
   # =========================================================================
   # Full Docker Compose smoke test

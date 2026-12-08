@@ -10,6 +10,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
+    fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements and install
@@ -24,5 +25,5 @@ WORKDIR /app/backend
 
 EXPOSE 8000
 
-# Run with gunicorn in production, runserver in dev
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+# Production default. docker-compose overrides this to run migrations first.
+CMD ["gunicorn", "backend.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--timeout", "180"]

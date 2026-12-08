@@ -133,11 +133,14 @@ def get_llm(
         Base URL for the OpenAI-compatible endpoint.
         Defaults to :data:`OPENROUTER_BASE_URL`.
     """
-    raw_model = model or OPENROUTER_DEFAULT_MODEL
-    if not raw_model or not (raw_model.endswith(":free") or raw_model == "openrouter/free"):
+    if model:
+        # An explicit model choice is always honoured.
+        model_name = model
+    elif not OPENROUTER_DEFAULT_MODEL or OPENROUTER_DEFAULT_MODEL == "openrouter/free":
+        # The openrouter/free default spreads load across free models.
         model_name = random.choice(get_shuffled_free_models())
     else:
-        model_name = raw_model
+        model_name = OPENROUTER_DEFAULT_MODEL
     key = api_key or OPENROUTER_API_KEY
     url = base_url or OPENROUTER_BASE_URL
 
@@ -191,6 +194,43 @@ def get_cached_llm(
         base_url=base_url,
     )
     return _llm
+
+
+def _response_usage(response) -> dict:
+    """Token usage from LangChain/OpenAI-compatible response objects."""
+    usage = getattr(response, 'usage_metadata', None)
+    if isinstance(usage, dict) and usage:
+        return usage
+    metadata = getattr(response, 'response_metadata', None) or {}
+    token_usage = metadata.get('token_usage') or metadata.get('usage') or {}
+    return token_usage if isinstance(token_usage, dict) else {}
+
+
+def _record_usage(response, model_name: str, latency_ms: int, status: str = 'ok') -> None:
+    """Best-effort operational telemetry; never affects generation."""
+    try:
+        from analytics.observability import record_llm_usage
+
+        record_llm_usage(
+            provider='openrouter', model=model_name or '',
+            purpose='generation', usage=_response_usage(response),
+            latency_ms=latency_ms, status=status,
+        )
+    except Exception:
+        pass
+
+
+def _record_failure(model_name: str, latency_ms: int, error_type: str) -> None:
+    try:
+        from analytics.observability import record_llm_usage
+
+        record_llm_usage(
+            provider='openrouter', model=model_name or '',
+            purpose='generation', latency_ms=latency_ms,
+            status='error', error_type=error_type,
+        )
+    except Exception:
+        pass
 
 
 def _content_to_text(content: Any) -> str:
@@ -300,10 +340,13 @@ def generate(
                 content = _content_to_text(response.content)
                 if content:
                     logger.info("Fallback succeeded with free model: %s", free_model)
+                    _record_usage(response, free_model, round((time.time() - t0) * 1000), 'fallback')
                     return content
             except Exception as fb_exc:
                 logger.warning("Free model %s failed: %s", free_model, fb_exc)
                 continue
+        _record_failure(model or OPENROUTER_DEFAULT_MODEL, round((time.time() - t0) * 1000),
+                        'provider_error')
         raise
     elapsed = time.time() - t0
     content = _content_to_text(response.content)
@@ -322,6 +365,7 @@ def generate(
                 content = _content_to_text(resp.content)
                 if content:
                     logger.info("Fallback succeeded with free model: %s", free_model)
+                    _record_usage(resp, free_model, round((time.time() - t0) * 1000), 'fallback')
                     return content
             except Exception:
                 continue
@@ -343,8 +387,10 @@ def generate(
             f"finish_reason={metadata.get('finish_reason')} metadata={metadata}",
             flush=True,
         )
+        _record_failure(model or OPENROUTER_DEFAULT_MODEL, round(elapsed * 1000), 'empty_content')
     print(f"[llm] generation completed in {elapsed:.2f}s", flush=True)
     logger.info("generation completed in %.2fs", elapsed)
+    _record_usage(response, model or OPENROUTER_DEFAULT_MODEL, round(elapsed * 1000))
     return content
 
 

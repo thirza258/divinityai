@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_ROOT = BASE_DIR.parent
@@ -73,14 +75,24 @@ SECRET_KEY = os.getenv(
     "my_secret_key_change_me_in_production",
 )
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DEBUG", "True").lower() in ("true", "1", "yes")
+# Production is the default.  Development must opt in explicitly and is never
+# guessed from the presence of a .env file alone.
+DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
+# Raw ChromaDB/LLM debugging routes are unauthenticated. They are enabled by
+# default for local development/tests; the production compose file sets
+# ENABLE_DEBUG_API=false explicitly.
+ENABLE_DEBUG_API = os.getenv("ENABLE_DEBUG_API", "true").lower() in ("true", "1", "yes")
+
+if not DEBUG and SECRET_KEY == "my_secret_key_change_me_in_production":
+    raise ImproperlyConfigured("Set SECRET_KEY to a strong environment-provided secret in production.")
 
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv("ALLOWED_HOSTS", "").split(",")
     if host.strip()
 ]
+if not DEBUG and not ALLOWED_HOSTS:
+    raise ImproperlyConfigured("Set ALLOWED_HOSTS in production.")
 
 CSRF_TRUSTED_ORIGINS = _parse_csv_env("CSRF_TRUSTED_ORIGINS") or (
     ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:5899', 'http://127.0.0.1:5899']
@@ -90,6 +102,19 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_COOKIE_SECURE = os.getenv('SESSION_COOKIE_SECURE', str(not DEBUG)).lower() in ('true', '1', 'yes')
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+CSRF_COOKIE_SAMESITE = 'Lax'
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+
+# Behind nginx/HTTPS in production.  HSTS and HTTPS redirection are opt-in so
+# an internal HTTP health check cannot be broken by a blanket redirect.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'false').lower() in ('true', '1', 'yes')
+SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '0' if DEBUG else '31536000'))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
+SECURE_HSTS_PRELOAD = False
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
 
 
 # Application definition
@@ -103,6 +128,9 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'drf_spectacular',
+    'core',
+    'analytics',
     'router',
     'chroma',
     'generation',
@@ -111,18 +139,23 @@ INSTALLED_APPS = [
     'accounts',
     'knowledge',
     'library',
+    'research',
+    'learning',
     'utilities',
 ]
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
+    'core.middleware.RequestIDMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'core.middleware.RequestLoggingMiddleware',
 ]
 
 ROOT_URLCONF = 'backend.urls'
@@ -183,7 +216,25 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'quran_search': os.getenv('QURAN_SEARCH_THROTTLE_RATE', '60/min'),
         'hadith_search': os.getenv('HADITH_SEARCH_THROTTLE_RATE', '60/min'),
+        'learning_arabic': os.getenv('LEARNING_ARABIC_THROTTLE_RATE', '120/min'),
     },
+    'EXCEPTION_HANDLER': 'core.exceptions.api_exception_handler',
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    # File exports use ?format=pdf|docx|md as their own parameter; do not let
+    # DRF consume it as a renderer selection.
+    'URL_FORMAT_OVERRIDE': None,
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'DivinityAI API',
+    'DESCRIPTION': (
+        'Islamic knowledge, research and learning API. Religious content is grounded '
+        'in identifiable sources; automated checks do not certify religious correctness.'
+    ),
+    'VERSION': '2.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'COMPONENT_SPLIT_REQUEST': True,
+    'SORT_OPERATIONS': False,
 }
 
 
@@ -222,6 +273,11 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -283,6 +339,9 @@ LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'formatters': {
+        'json': {
+            '()': 'core.logging.JsonFormatter',
+        },
         'simple': {
             'format': '[{levelname}] {name}: {message}',
             'style': '{',
@@ -292,7 +351,7 @@ LOGGING = {
         'console': {
             'class': 'logging.StreamHandler',
             'stream': 'ext://sys.stdout',
-            'formatter': 'simple',
+            'formatter': 'json' if os.getenv('LOG_FORMAT', 'json') == 'json' else 'simple',
         },
     },
     'root': {
@@ -348,3 +407,58 @@ CORS_ALLOWED_ORIGINS = _parse_csv_env("CORS_ALLOWED_ORIGINS") or [
 ]
 
 CORS_ALLOW_CREDENTIALS = True
+
+
+# =============================================================================
+# Account email and frontend links
+# =============================================================================
+
+FRONTEND_URL = os.getenv(
+    'FRONTEND_URL',
+    'http://localhost:5173' if DEBUG else 'https://muslim.nevatal.id',
+)
+APP_VERSION = os.getenv('APP_VERSION', '2.0.0')
+
+_email_backend = os.getenv('EMAIL_BACKEND', '').strip()
+if not _email_backend:
+    if DEBUG:
+        _email_backend = 'django.core.mail.backends.console.EmailBackend'
+    elif os.getenv('EMAIL_HOST'):
+        _email_backend = 'django.core.mail.backends.smtp.EmailBackend'
+    else:
+        # Never print verification/reset tokens into production logs.
+        _email_backend = 'django.core.mail.backends.dummy.EmailBackend'
+EMAIL_BACKEND = _email_backend
+EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'true').lower() in ('true', '1', 'yes')
+EMAIL_TIMEOUT = int(os.getenv('EMAIL_TIMEOUT', '10'))
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'DivinityAI <no-reply@nevatal.id>')
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+
+# =============================================================================
+# Research and utilities
+# =============================================================================
+
+# Tests and management commands can run a research task inline.  The web
+# process uses a bounded worker thread; the task records its own step status.
+RESEARCH_RUN_INLINE = os.getenv('RESEARCH_RUN_INLINE', 'false').lower() in ('true', '1', 'yes')
+INHERITANCE_CALCULATOR_ENABLED = os.getenv(
+    'INHERITANCE_CALCULATOR_ENABLED', 'false',
+).lower() in ('true', '1', 'yes')
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'divinityai',
+        'TIMEOUT': int(os.getenv('CACHE_TIMEOUT', '300')),
+    }
+}
+if os.getenv('REDIS_URL'):
+    CACHES['default'] = {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': os.environ['REDIS_URL'],
+    }

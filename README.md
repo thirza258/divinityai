@@ -79,6 +79,26 @@ probabilities of correctness.
 
 ---
 
+## Platform Modules (PRD Phases 1–7)
+
+| Phase | Module | Where |
+|---|---|---|
+| 1 | Foundation: request IDs, JSON logs, API schema, email verification, password reset, session revocation, account deletion, Gunicorn/WhiteNoise, CI | `backend/core/`, `backend/accounts/`, `backend/analytics/`, `docs/phase1-platform.md` |
+| 2 | Retrieval 3.0: hybrid dense/BM25, RRF, reranking, Arabic normalization, query expansion, claim verification, evaluation | `backend/retrieval/`, `backend/qa/`, `backend/evaluation/`, `docs/phase2-retrieval.md` |
+| 3 | Provenance-aware knowledge database: dataset versions, Quran/Hadith/Tafsir/dictionary, relationships | `backend/knowledge/`, `docs/knowledge-datasets.md` |
+| 4 | Quran & Hadith Explorer: reader, search, tafsir, cross-references, bookmarks, progress, audio | `backend/library/`, `frontend/src/library/` |
+| 5 | Islamic research workspaces: editable plans, bounded agents, claim audits, comparisons, reports and PDF/DOCX/Markdown export | `backend/research/`, `frontend/src/research/`, `docs/phase5-research.md` |
+| 6 | Arabic intelligence & learning: morphology, roots, vocabulary SRS, memorization, paths, reviewed quizzes | `backend/learning/`, `frontend/src/learn/`, `docs/phase6-learning.md` |
+| 7 | Islamic utilities: prayer times, qibla, Hijri calendar, zakat, inheritance (disabled until specialist review) | `backend/utilities/`, `frontend/src/tools/`, `docs/phase7-utilities.md` |
+
+New web surfaces: `/account.html`, `/research.html`, `/learn.html`, `/tools.html`.
+API documentation is served at `/api/v1/docs/` (schema at `/api/v1/schema/`).
+Deployment, backup and security operations are documented in
+[`docs/operations.md`](docs/operations.md); the Phase 1 audit is in
+[`docs/architecture-audit.md`](docs/architecture-audit.md).
+
+---
+
 ## Quick Start
 
 ### Prerequisites
@@ -259,6 +279,18 @@ expired session cannot silently turn a saved chat into a guest query.
 { "status": "ok", "phase": 2 }
 ```
 
+### Platform API groups
+
+| Group | Examples |
+|---|---|
+| Core | `GET /api/v1/health/`, `/api/v1/ready/`, `/api/v1/version/`, schema and docs |
+| Auth | `/api/v1/auth/register`, `/login`, `/logout`, `/email/verify`, `/password/reset`, `/sessions`, `/account` |
+| Library | `/api/v1/quran/...`, `/api/v1/hadith/...`, `/api/v1/tafsir/...`, `/api/v1/xref/`, `/api/v1/library/...` |
+| Research | `/api/v1/research/workspaces/...`, tasks, reports, comparison, exports |
+| Learning | `/api/v1/learning/arabic/...`, vocabulary, memorization, paths, quizzes |
+| Utilities | `/api/v1/utilities/prayer-times`, `/qibla`, `/hijri`, `/zakat/calculate`, `/inheritance/calculate` |
+| Analytics (staff) | `GET /api/v1/analytics/usage/` |
+
 ### GET `/api/v1/corpus/stats`
 ```json
 { "quran_collection": { "document_count": 6236 }, "hadith_collection": { "document_count": 14753 } }
@@ -355,8 +387,10 @@ divinityai/
 
 | Layer | Technology |
 |-------|-----------|
-| Backend | Django 5.2, Django REST Framework |
+| Backend | Django 5.2, Django REST Framework, drf-spectacular |
 | LLM | OpenRouter (Gemini, Llama, etc.) |
+| Research exports | python-docx, ReportLab, arabic-reshaper + python-bidi |
+| Hijri calendar | `hijri-converter` (Umm al-Qura) with tabular fallback |
 | Embeddings | Ollama `embeddinggemma` |
 | Vector DB | ChromaDB (client-server) |
 | Sparse retrieval | `rank_bm25` (BM25Okapi) |
