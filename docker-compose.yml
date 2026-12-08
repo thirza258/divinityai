@@ -52,12 +52,10 @@ services:
       - OPENROUTER_CLASSIFIER_MODEL=${OPENROUTER_CLASSIFIER_MODEL:-openrouter/free}
       - OPENROUTER_EVIDENCE_CHECK_MODEL=${OPENROUTER_EVIDENCE_CHECK_MODEL:-openrouter/free}
       - OPENROUTER_HALLUCINATION_MODEL=${OPENROUTER_HALLUCINATION_MODEL:-openrouter/free}
-    command: >
-      sh -c "python manage.py migrate --noinput &&
-             python manage.py collectstatic --noinput &&
-             gunicorn backend.wsgi:application --bind 0.0.0.0:8000
-               --workers ${GUNICORN_WORKERS:-2} --timeout 180
-               --access-logfile - --error-logfile -"
+    command:
+      - sh
+      - -c
+      - "python manage.py migrate --noinput && python manage.py collectstatic --noinput && exec gunicorn backend.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout 300 --access-logfile - --error-logfile -"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/v1/health/"]
       interval: 30s

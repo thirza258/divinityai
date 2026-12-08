@@ -8,7 +8,7 @@ const APP_TITLE = import.meta.env.VITE_APP_TITLE || "DivinityAI";
 const APP_SUBTITLE = import.meta.env.VITE_APP_SUBTITLE || "Quran & Hadith QA";
 
 /* Abort queries that hang so the chat never gets stuck loading forever */
-const QUERY_TIMEOUT_MS = 90_000;
+const QUERY_TIMEOUT_MS = 150_000;
 
 /* ------------------------------------------------------------------ */
 /* SVG decorative elements                                            */
