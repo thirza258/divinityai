@@ -16,6 +16,7 @@ from retrieval.dense_rag import (
     QURAN_COLLECTION,
     HADITH_COLLECTION,
     retrieve_dense_all_corpora,
+    retrieve_surah_verses,
     _normalize_metadata,
 )
 from generation.llm_service import generate
@@ -305,6 +306,7 @@ class PipelineService:
             replace(retrieval_config, top_k=max(retrieval_config.top_k, max_sources)),
             intent=intent,
             dense_retriever=retrieve_dense_all_corpora,
+            surah_retriever=retrieve_surah_verses,
         )
         fused = retrieval['chunks']
         pipeline_meta['retrieval'] = {
@@ -312,6 +314,7 @@ class PipelineService:
             'variants': [{'kind': v['kind'], 'text': v['text']} for v in retrieval['variants']],
             'status': retrieval['status'],
             'rerank_status': retrieval['rerank_status'],
+            'surah': retrieval.get('surah'),
             'timings': {'expansion': expansion_elapsed, **retrieval['timings']},
             'counts': retrieval['counts'],
         }

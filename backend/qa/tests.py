@@ -1,6 +1,8 @@
 """Unit + integration tests for QA pipeline components."""
 
 import json
+import os
+import tempfile
 from unittest.mock import patch, MagicMock
 
 from django.test import TestCase, override_settings
@@ -389,6 +391,14 @@ class PipelineIntegrationTests(TestCase):
         pipeline_mod._canonical_loaded = True
 
     def setUp(self):
+        # Keep tests independent of any production BM25 volume: sparse
+        # retrieval must not inject real corpus chunks into mocked pipelines.
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('RETRIEVAL_', 'RERANK_'))}
+        env['BM25_INDEX_DIR'] = tempfile.mkdtemp(prefix='bm25_test_empty_')
+        patcher = patch.dict(os.environ, env, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
         # Claim validation also protects the basic pipeline. Each test can
         # override this default without making a live provider request.
         checker = patch('qa.hallucination_detector.generate', return_value=json.dumps({
@@ -564,13 +574,14 @@ class PipelineIntegrationTests(TestCase):
         # LLM calls should be tracked
         self.assertGreaterEqual(result["pipeline_meta"]["llm_calls"], 2)
 
+    @patch('qa.pipeline.retrieve_surah_verses', return_value=[])
     @patch('qa.pipeline.generate')
     @patch('qa.pipeline.retrieve_dense_all_corpora')
     @patch('qa.query_rewriter.generate')
     @patch('qa.intent_router.generate')
     @patch('qa.hallucination_detector.generate')
     def test_low_confidence_intent_still_answers(
-        self, mock_halluc, mock_intent, mock_rewrite, mock_dense, mock_gen
+        self, mock_halluc, mock_intent, mock_rewrite, mock_dense, mock_gen, mock_surah
     ):
         """A low-confidence intent must retrieve and answer, not refuse.
 
@@ -795,6 +806,11 @@ class GroundedAnswerFlowTests(TestCase):
     """Exercise the real pipeline with controlled retrieval and model replies."""
 
     def setUp(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('RETRIEVAL_', 'RERANK_'))}
+        env['BM25_INDEX_DIR'] = tempfile.mkdtemp(prefix='bm25_test_empty_')
+        bm25_env = patch.dict(os.environ, env, clear=True)
+        bm25_env.start()
+        self.addCleanup(bm25_env.stop)
         for name, value in [('_canonical_corpus', {}), ('_loaded_markers', set())]:
             patcher = patch.object(citation_verifier, name, value)
             patcher.start()
@@ -830,8 +846,9 @@ class GroundedAnswerFlowTests(TestCase):
     def _run(self, **kwargs):
         return PipelineService(phase=2).run('What does the Quran say about patience?', **kwargs)
 
+    @patch('qa.pipeline.retrieve_surah_verses', return_value=[])
     @patch('qa.conversation_context.generate', return_value='Explain Quran 2:153 about patience.')
-    def test_follow_up_uses_history_for_retrieval_but_keeps_original_question(self, resolve):
+    def test_follow_up_uses_history_for_retrieval_but_keeps_original_question(self, resolve, mock_surah):
         history = [{'role': 'assistant', 'content': 'Seek help through patience. [Q 2:153]'}]
         result = PipelineService(phase=2).run('Explain that verse', history=history)
         self.assertEqual(result['query'], 'Explain that verse')

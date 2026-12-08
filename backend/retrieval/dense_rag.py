@@ -217,6 +217,87 @@ def query_dense(
     return records
 
 
+def retrieve_surah_verses(surah_number: int, query: str, k: int = 10) -> list[dict]:
+    """Retrieve verses from one surah when the query names it explicitly.
+
+    Uses Chroma metadata (``surah_no``) so the surah's name/translation text
+    does not need to be in the embedded passage. Opening verses are included
+    alongside the semantically closest verses, which helps overview questions
+    ("what is Surah Al-Fatihah about?").
+    """
+    embedding = embed_texts([query])[0]
+    collection = get_chroma_client().get_collection(name=QURAN_COLLECTION)
+    results = {'ids': [[]], 'documents': [[]], 'metadatas': [[]], 'distances': [[]]}
+    for value in (str(surah_number), int(surah_number)):
+        try:
+            candidate = collection.query(
+                query_embeddings=[embedding],
+                n_results=max(1, k),
+                where={'surah_no': value},
+                include=['documents', 'metadatas', 'distances'],
+            )
+        except Exception:
+            continue
+        if candidate.get('ids') and candidate['ids'][0]:
+            results = candidate
+            break
+
+    opening = {'ids': [[]], 'documents': [[]], 'metadatas': [[]]}
+    for value in (str(surah_number), int(surah_number)):
+        try:
+            candidate = collection.get(
+                where={'surah_no': value}, limit=min(3, max(1, k)),
+                include=['documents', 'metadatas'],
+            )
+        except Exception:
+            continue
+        if candidate.get('ids'):
+            opening = candidate
+            break
+
+    records, seen = [], set()
+
+    def add(doc_id, document, metadata, distance):
+        if doc_id in seen:
+            return
+        seen.add(doc_id)
+        records.append({
+            'id': doc_id,
+            'text': document or '',
+            'metadata': _normalize_metadata(metadata or {}, QURAN_COLLECTION),
+            'distance': distance,
+        })
+
+    result_ids = (results.get('ids') or [[]])[0]
+    result_docs = (results.get('documents') or [[]])[0]
+    result_metas = (results.get('metadatas') or [[]])[0]
+    result_distances = (results.get('distances') or [[]])[0]
+    for i, doc_id in enumerate(result_ids):
+        add(
+            doc_id,
+            result_docs[i] if i < len(result_docs) else '',
+            (result_metas[i] if i < len(result_metas) else None) or {},
+            result_distances[i] if i < len(result_distances) else None,
+        )
+    opening_ids = opening.get('ids') or []
+    opening_docs = opening.get('documents') or []
+    opening_metas = opening.get('metadatas') or []
+    for i, doc_id in enumerate(opening_ids):
+        add(
+            doc_id,
+            opening_docs[i] if i < len(opening_docs) else '',
+            (opening_metas[i] if i < len(opening_metas) else None) or {},
+            None,
+        )
+    for rank, record in enumerate(records, 1):
+        record['matched_variants'] = [{'index': 0, 'kind': 'surah'}]
+        record['retrieval_scores'] = {
+            'dense_rank': None, 'sparse_rank': None, 'rrf': 0.0,
+            'rerank': None, 'surah_rank': rank,
+        }
+    return records
+
+
 def fetch_chunks(ids: list[str], collection_name: str) -> list[dict]:
     """Fetch stored chunks by id (e.g. BM25 hits) in the ``query_dense`` shape.
 

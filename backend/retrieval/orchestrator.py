@@ -29,8 +29,12 @@ from pathlib import Path
 from corpus.arabic_utils import contains_phrase, tokenize
 from corpus.bm25_index import BM25Index
 from .config import RetrievalConfig
-from .dense_rag import HADITH_COLLECTION, QURAN_COLLECTION, fetch_chunks, retrieve_dense_all_corpora
+from .dense_rag import (
+    HADITH_COLLECTION, QURAN_COLLECTION, fetch_chunks, retrieve_dense_all_corpora,
+    retrieve_surah_verses,
+)
 from .reranker import rerank
+from .surah_lookup import detect_surah
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +55,7 @@ def retrieve_evidence(
     *,
     intent: str = 'general',
     dense_retriever=None,
+    surah_retriever=None,
 ) -> dict:
     """Retrieve, fuse, rerank and diversify evidence for *query*.
 
@@ -66,6 +71,8 @@ def retrieve_evidence(
     """
     config = config or RetrievalConfig.from_env()
     dense_retriever = dense_retriever or retrieve_dense_all_corpora
+    surah_retriever = surah_retriever or retrieve_surah_verses
+    surah_match = detect_surah(query)
     variants = list(variants) or [{'text': query, 'kind': 'original', 'origin_query': query}]
     texts = [v['text'] for v in variants]
     t_start = time.time()
@@ -106,7 +113,28 @@ def retrieve_evidence(
     else:
         status['sparse'] = 'disabled'
 
-    if dense_error is not None and not any(chunks for _, _, chunks in ranked_lists):
+    # An explicitly named surah is a retrieval hint: pull verses from that
+    # surah through a metadata filter so the surah name (which lives in
+    # metadata, not the embedded English text) cannot be missed.
+    surah_chunks: list[dict] = []
+    if surah_match:
+        if config.use_dense:
+            t0 = time.time()
+            try:
+                surah_chunks = surah_retriever(
+                    surah_match.number, query, max(config.top_k, 7),
+                )
+                status['surah'] = 'ok'
+                counts['surah'] = len(surah_chunks)
+            except Exception as exc:
+                status['surah'] = 'error'
+                logger.warning("surah retrieval failed: %s", exc)
+            timings['surah'] = round(time.time() - t0, 3)
+        else:
+            status['surah'] = 'disabled'
+            counts['surah'] = 0
+
+    if dense_error is not None and not any(chunks for _, _, chunks in ranked_lists) and not surah_chunks:
         raise dense_error
 
     t0 = time.time()
@@ -118,8 +146,11 @@ def retrieve_evidence(
     fused, rerank_result = _apply_rerank(query, fused, config)
     timings['rerank'] = rerank_result.latency
 
+    if surah_chunks:
+        fused = _promote_surah(surah_chunks, fused)
+        counts['fused'] = len(fused)
     fused = _promote_phrase_matches(query, fused)
-    if config.diversify and intent != 'quran_verse':
+    if config.diversify and intent != 'quran_verse' and not surah_match:
         fused = diversify(fused, config.max_per_group)
 
     chunks = fused[:config.top_k]
@@ -127,6 +158,8 @@ def retrieve_evidence(
     timings['total'] = round(time.time() - t_start, 3)
 
     parts = [name for name in ('dense', 'sparse') if status[name] == 'ok']
+    if surah_chunks:
+        parts.append('surah')
     if rerank_result.status == 'applied':
         parts.append('rerank')
     return {
@@ -136,6 +169,12 @@ def retrieve_evidence(
         'status': status,
         'rerank_status': rerank_result.status,
         'rerank_error': rerank_result.error,
+        'surah': ({
+            'number': surah_match.number,
+            'name': surah_match.name,
+            'method': surah_match.method,
+            'count': len(surah_chunks),
+        } if surah_match else None),
         'timings': timings,
         'counts': counts,
     }
@@ -279,6 +318,22 @@ def _apply_rerank(query: str, chunks: list[dict], config: RetrievalConfig):
     for chunk, score in zip(chunks, result.scores):
         chunk['retrieval_scores']['rerank'] = round(score, 6)
     return sorted(chunks, key=lambda c: -c['retrieval_scores']['rerank']), result
+
+
+def _promote_surah(surah_chunks: list[dict], fused: list[dict]) -> list[dict]:
+    """Put explicitly requested surah verses first, without duplicates."""
+    surah = list(surah_chunks)
+    seen = {_source_key(chunk) for chunk in surah}
+    rest = [chunk for chunk in fused if _source_key(chunk) not in seen]
+    for rank, chunk in enumerate(surah, 1):
+        scores = chunk.setdefault('retrieval_scores', {})
+        scores.setdefault('dense_rank', None)
+        scores.setdefault('sparse_rank', None)
+        scores.setdefault('rrf', 0.0)
+        scores.setdefault('rerank', None)
+        scores['surah_rank'] = rank
+        chunk.setdefault('matched_variants', [{'index': 0, 'kind': 'surah'}])
+    return surah + rest
 
 
 def _promote_phrase_matches(query: str, chunks: list[dict]) -> list[dict]:

@@ -371,6 +371,14 @@ class PipelineVerificationTests(TestCase):
     """Run the real pipeline (phase 1) with synthetic retrieval and mocked models."""
 
     def setUp(self):
+        import os
+        import tempfile
+
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('RETRIEVAL_', 'RERANK_'))}
+        env['BM25_INDEX_DIR'] = tempfile.mkdtemp(prefix='bm25_test_empty_')
+        bm25_env = patch.dict(os.environ, env, clear=True)
+        bm25_env.start()
+        self.addCleanup(bm25_env.stop)
         for name, value in [('_canonical_corpus', {}), ('_loaded_markers', set())]:
             patcher = patch.object(citation_verifier, name, value)
             patcher.start()

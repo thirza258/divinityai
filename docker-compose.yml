@@ -64,6 +64,7 @@ services:
       start_period: 60s
     volumes:
       - ./backend:/app/backend
+      - bm25_data:/root/.divinityai
     restart: always
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -115,3 +116,6 @@ services:
       - backend
       - frontend
     restart: always
+
+volumes:
+  bm25_data:

@@ -99,6 +99,23 @@ prod-logs: ## Tail production backend logs
 prod-migrate: ## Run migrations in the production backend
 	$(PROD_COMPOSE) exec backend python manage.py migrate
 
+.PHONY: build-indexes
+build-indexes: ## Rebuild BM25 indexes from Chroma (persisted volume)
+	$(PROD_COMPOSE) exec backend python manage.py build_indexes
+
+IMPORT_DIR ?= /home/thirzq/arvgem/divinityai_data
+
+.PHONY: import-divinityai-csv
+import-divinityai-csv: ## Import arvgem Quran/Hadith CSVs (set LICENSE; optional SOURCE_URL)
+	$(PROD_COMPOSE) run --rm -v "$(IMPORT_DIR):/import:ro" backend \
+		python manage.py import_divinityai_csv \
+		--quran-csv "/import/The Quran Dataset.csv" \
+		--hadith-csv "/import/all_hadiths_clean.csv" \
+		--dataset-version "$(or $(DATASET_VERSION),csv-2026-12-08)" \
+		--provider "User-supplied DivinityAI dataset" \
+		--source-url "$(or $(SOURCE_URL),https://github.com/thirza258/divinityai)" \
+		--license "$(LICENSE)" --approve
+
 .PHONY: ps
 ps: ## Show running containers
 	$(COMPOSE) ps

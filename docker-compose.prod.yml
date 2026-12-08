@@ -59,6 +59,7 @@ services:
     volumes:
       - ./backend:/data
       - staticfiles:/app/backend/staticfiles
+      - bm25_data:/root/.divinityai
     restart: always
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -92,3 +93,4 @@ services:
 
 volumes:
   staticfiles:
+  bm25_data:
