@@ -10,16 +10,18 @@ import Search from "./Search";
 import { HadithDetail, HadithExplorer } from "./Hadith";
 import Bookmarks from "./Bookmarks";
 import { Breadcrumbs, Empty } from "./ui";
+import LanguageSelect from "../shared/LanguageSelect";
+import { t } from "../shared/i18n";
 
 const NAV = [
   ["/", "Home", null],
-  ["#/quran", "Quran", "quran"],
-  ["#/hadith", "Hadith", "hadith"],
+  ["#/quran", "Quran", "quran", "navQuran"],
+  ["#/hadith", "Hadith", "hadith", "navHadith"],
   ["#/bookmarks", "Bookmarks", "bookmarks"],
-  ["/chat.html", "AI Q&A", null],
-  ["/research.html", "Research", null],
-  ["/learn.html", "Learn", null],
-  ["/tools.html", "Tools", null],
+  ["/chat.html", "AI Q&A", null, "navQA"],
+  ["/research.html", "Research", null, "navResearch"],
+  ["/learn.html", "Learn", null, "navLearn"],
+  ["/tools.html", "Tools", null, "navTools"],
 ];
 const SECTION = { quran: "quran", surah: "quran", juz: "quran", verse: "quran", search: "quran", hadith: "hadith", hadithDetail: "hadith", bookmarks: "bookmarks" };
 
@@ -92,16 +94,17 @@ export default function Library() {
           <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <a href="#/quran" className="text-xl font-bold tracking-wide no-underline">DivinityAI <span className="text-gold-300 text-sm font-normal">Quran &amp; Hadith Library</span></a>
             <nav aria-label="Primary" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              {NAV.map(([href, label, key]) => (
-                <a key={label} href={href} aria-current={key && key === section ? "page" : undefined} className={`underline-offset-4 hover:underline ${key && key === section ? "text-white font-bold underline" : "text-gold-200"}`}>{label}</a>
+              {NAV.map(([href, label, key, i18nKey]) => (
+                <a key={label} href={href} aria-current={key && key === section ? "page" : undefined} className={`underline-offset-4 hover:underline ${key && key === section ? "text-white font-bold underline" : "text-gold-200"}`}>{i18nKey ? t(i18nKey, label) : label}</a>
               ))}
             </nav>
             <div className="flex flex-wrap items-center gap-2 text-sm">
+              <LanguageSelect />
               <button type="button" className="account-button" onClick={() => setTheme(dark ? "light" : "dark")}>{dark ? "Switch to light theme" : "Switch to dark theme"}</button>
-              {sessionState === "loading" ? <span role="status">Loading account…</span> : user ? <>
+              {sessionState === "loading" ? <span role="status">{t("loadingAccount", "Loading account…")}</span> : user ? <>
                 <span className="text-gold-100">{user.name}</span>
-                <button type="button" className="account-button" onClick={signOut}>Sign out</button>
-              </> : <button type="button" className="account-button" onClick={() => setAccountMode("login")}>Sign in</button>}
+                <button type="button" className="account-button" onClick={signOut}>{t("signOut", "Sign out")}</button>
+              </> : <button type="button" className="account-button" onClick={() => setAccountMode("login")}>{t("signIn", "Sign in")}</button>}
             </div>
           </div>
         </header>

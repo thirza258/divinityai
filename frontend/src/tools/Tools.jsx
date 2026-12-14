@@ -8,13 +8,14 @@ import QiblaPanel from "./QiblaPanel";
 import HijriPanel from "./HijriPanel";
 import ZakatPanel from "./ZakatPanel";
 import InheritancePanel from "./InheritancePanel";
+import { t } from "../shared/i18n";
 
 const TABS = [
-  ["prayer", "Prayer times"],
-  ["qibla", "Qibla"],
-  ["hijri", "Hijri calendar"],
-  ["zakat", "Zakat"],
-  ["inheritance", "Inheritance"],
+  ["prayer", "tabPrayer", "Prayer times"],
+  ["qibla", "tabQibla", "Qibla"],
+  ["hijri", "tabHijri", "Hijri calendar"],
+  ["zakat", "tabZakat", "Zakat"],
+  ["inheritance", "tabInheritance", "Inheritance"],
 ];
 
 export default function Tools() {
@@ -43,28 +44,27 @@ export default function Tools() {
       />
       <main className="max-w-5xl w-full mx-auto px-4 py-6 flex-1">
         <div className="mb-4">
-          <h1 className="text-2xl font-bold">Islamic tools</h1>
+          <h1 className="text-2xl font-bold">{t("toolsTitle", "Islamic tools")}</h1>
           <p className="text-sm text-dune-700">
-            Calculations show the method, inputs and assumptions. Prayer times, Hijri dates and
-            compass readings are estimates; follow your local authority and a qualified scholar.
+            {t("toolsDescription", "Calculations show the method, inputs and assumptions. Prayer times, Hijri dates and compass readings are estimates; follow your local authority and a qualified scholar.")}
           </p>
         </div>
         {error && <p role="alert" className="account-error mb-3">{error}</p>}
 
-        <nav className="flex flex-wrap gap-1 mb-4" aria-label="Tools">
-          {TABS.map(([key, label]) => (
+        <nav className="flex flex-wrap gap-1 mb-4" aria-label={t("navTools", "Tools")}>
+          {TABS.map(([key, labelKey, label]) => (
             <button
               key={key} type="button" onClick={() => setTab(key)}
               aria-current={tab === key ? "page" : undefined}
               className={`account-button ${tab === key ? "account-primary" : ""}`}
             >
-              {label}
+              {t(labelKey, label)}
             </button>
           ))}
         </nav>
 
         {!config ? (
-          <p role="status">Loading calculation settings…</p>
+          <p role="status">{t("loadingSettings", "Loading calculation settings…")}</p>
         ) : (
           <>
             {tab === "prayer" && <PrayerPanel config={config} onError={setError} />}

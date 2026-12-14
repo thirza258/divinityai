@@ -1,5 +1,6 @@
 import { Component, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { loadLocale } from "../shared/i18n";
 import "../index.css";
 import "./library.css";
 import Library from "./Library";
@@ -28,10 +29,12 @@ class ErrorBoundary extends Component {
   }
 }
 
-createRoot(document.getElementById("root")).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <Library />
-    </ErrorBoundary>
-  </StrictMode>,
-);
+loadLocale().then(() => {
+  createRoot(document.getElementById("root")).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <Library />
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+});

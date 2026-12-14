@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
+import { t } from "../shared/i18n";
 import { quizPayload, referenceHref } from "./logic";
 
 export default function QuizzesPanel({ user, onSignIn, onError }) {
@@ -58,9 +59,9 @@ export default function QuizzesPanel({ user, onSignIn, onError }) {
   return (
     <div className="grid lg:grid-cols-[280px_minmax(0,1fr)] gap-4 items-start">
       <aside className="border border-dune-200 bg-white p-3">
-        <h2 className="font-semibold text-sm uppercase tracking-wide text-dune-600">Quizzes</h2>
+        <h2 className="font-semibold text-sm uppercase tracking-wide text-dune-600">{t("quizzes", "Quizzes")}</h2>
         {loading && <p role="status" className="text-sm">Loading…</p>}
-        {!loading && !quizzes.length && <p className="text-sm text-dune-600">No reviewed quizzes are available yet.</p>}
+        {!loading && !quizzes.length && <p className="text-sm text-dune-600">{t("noQuizzes", "No reviewed quizzes are available yet.")}</p>}
         <ul className="space-y-1">
           {quizzes.map((quiz) => (
             <li key={quiz.slug}>
@@ -81,13 +82,13 @@ export default function QuizzesPanel({ user, onSignIn, onError }) {
       </aside>
 
       <section className="border border-dune-200 bg-white p-4 min-w-0 space-y-3">
-        {!detail ? <p className="text-sm text-dune-600">Select a quiz.</p> : (
+        {!detail ? <p className="text-sm text-dune-600">{t("selectQuiz", "Select a quiz.")}</p> : (
           <>
             <div>
               <h2 className="text-xl font-bold">{detail.quiz.title}</h2>
               <p className="text-sm text-dune-700">{detail.quiz.description}</p>
               <p className="text-xs text-dune-600 mt-1">
-                Reviewed answer keys only. This is an educational check, not a religious certification.
+                {t("quizEducational", "Reviewed answer keys only. This is an educational check, not a religious certification.")}
               </p>
             </div>
 
@@ -101,7 +102,7 @@ export default function QuizzesPanel({ user, onSignIn, onError }) {
                     : "border-gold-300 bg-gold-50 text-gold-800"
                 }`}>
                   Score {result.score}% ({result.correct}/{result.total}) — {result.passed ? "passed" : "not passed"}.
-                  Passing score is {result.passing_score}%.
+                  {t("passingScore", "Passing score is {score}%.", { score: result.passing_score })}
                 </div>
                 <ol className="space-y-3">
                   {result.results.map((item, index) => (
@@ -134,7 +135,7 @@ export default function QuizzesPanel({ user, onSignIn, onError }) {
                   type="button" className="account-button"
                   onClick={() => { setResult(null); setAnswers({}); }}
                 >
-                  Retake quiz
+                  {t("retakeQuiz", "Retake quiz")}
                 </button>
               </div>
             ) : (
@@ -158,10 +159,10 @@ export default function QuizzesPanel({ user, onSignIn, onError }) {
                 ))}
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="submit" className="account-button account-primary" disabled={busy}>
-                    {busy ? "Scoring…" : user ? "Submit answers" : "Sign in to submit"}
+                    {busy ? "Scoring…" : user ? t("submitAnswers", "Submit answers") : t("signInSubmit", "Sign in to submit")}
                   </button>
                   <span className="text-xs text-dune-600">
-                    Answered {Object.keys(answers).length}/{detail.questions.length}
+                    {t("answered", "Answered {answered}/{total}", { answered: Object.keys(answers).length, total: detail.questions.length })}
                   </span>
                 </div>
               </form>

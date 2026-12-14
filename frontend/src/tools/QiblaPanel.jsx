@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../api";
 import { withQuery } from "../shared/useSession";
 import { compassRotation } from "./logic";
+import { t } from "../shared/i18n";
 
 export default function QiblaPanel({ config, onError }) {
   const [latitude, setLatitude] = useState("-6.2088");
@@ -27,7 +28,7 @@ export default function QiblaPanel({ config, onError }) {
 
   function locate() {
     if (!navigator.geolocation) {
-      setMessage("This browser does not support geolocation.");
+      setMessage(t("noGeolocationQibla", "This browser does not support geolocation."));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -36,7 +37,7 @@ export default function QiblaPanel({ config, onError }) {
         setLongitude(position.coords.longitude.toFixed(5));
         setMessage("Coordinates updated from this device.");
       },
-      (positionError) => setMessage(`Location unavailable: ${positionError.message}`),
+      (positionError) => setMessage(t("locationUnavailableQibla", "Location unavailable: {error}", { error: positionError.message })),
       { enableHighAccuracy: true, timeout: 10000 },
     );
   }
@@ -51,7 +52,7 @@ export default function QiblaPanel({ config, onError }) {
       if (typeof window.DeviceOrientationEvent.requestPermission === "function") {
         const permission = await window.DeviceOrientationEvent.requestPermission();
         if (permission !== "granted") {
-          setMessage("Compass permission was not granted. The bearing below still works.");
+          setMessage(t("compassPermission", "Compass permission was not granted. The bearing below still works."));
           return;
         }
       }
@@ -84,31 +85,31 @@ export default function QiblaPanel({ config, onError }) {
     <div className="space-y-4">
       <section className="border border-dune-200 bg-white p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Qibla direction</h2>
+          <h2 className="font-semibold">{t("qiblaDirection", "Qibla direction")}</h2>
           <div className="flex gap-2">
-            <button type="button" className="account-button" onClick={locate}>Use my location</button>
+            <button type="button" className="account-button" onClick={locate}>{t("useMyLocation", "Use my location")}</button>
             <button type="button" className="account-button" onClick={enableCompass} disabled={compassState === "on"}>
-              {compassState === "on" ? "Compass active" : "Enable compass"}
+              {compassState === "on" ? t("compassActive", "Compass active") : t("enableCompass", "Enable compass")}
             </button>
           </div>
         </div>
         <form onSubmit={calculate} className="flex flex-wrap gap-2 text-sm">
           <label className="font-semibold">
-            Latitude
+            {t("latitude", "Latitude")}
             <input
               required value={latitude} onChange={(event) => setLatitude(event.target.value)}
               className="mt-1 block border border-dune-300 bg-white px-2 py-2 font-normal"
             />
           </label>
           <label className="font-semibold">
-            Longitude
+            {t("longitude", "Longitude")}
             <input
               required value={longitude} onChange={(event) => setLongitude(event.target.value)}
               className="mt-1 block border border-dune-300 bg-white px-2 py-2 font-normal"
             />
           </label>
           <div className="flex items-end">
-            <button type="submit" className="account-button account-primary">Calculate qibla</button>
+            <button type="submit" className="account-button account-primary">{t("calculateQibla", "Calculate qibla")}</button>
           </div>
         </form>
         {message && <p className="text-xs text-dune-600">{message}</p>}
@@ -123,7 +124,7 @@ export default function QiblaPanel({ config, onError }) {
                 className="relative rounded-full border-4 border-islam-700"
                 style={{ width: 260, height: 260, background: "radial-gradient(circle, #f8f5ec 0%, #e9e3d4 100%)" }}
                 role="img"
-                aria-label={`Qibla bearing ${bearing} degrees`}
+                aria-label={t("qiblaBearing", "Qibla bearing {bearing} degrees", { bearing })}
               >
                 {["N", "E", "S", "W"].map((label, index) => (
                   <span
@@ -154,9 +155,9 @@ export default function QiblaPanel({ config, onError }) {
             </div>
             <div className="space-y-2 text-sm">
               <p className="text-3xl font-bold text-islam-800">{bearing}°</p>
-              <p>Compass point: <strong>{data.qibla.compass_point}</strong></p>
-              <p>Distance to the Kaaba: <strong>{data.qibla.distance_km.toLocaleString()} km</strong></p>
-              <p className="text-dune-700">Coordinates: {data.latitude}, {data.longitude}</p>
+              <p>{t("compassPoint", "Compass point: {point}", { point: data.qibla.compass_point })}</p>
+              <p>{t("distanceKaaba", "Distance to the Kaaba: {distance} km", { distance: data.qibla.distance_km.toLocaleString() })}</p>
+              <p className="text-dune-700">{t("coordinates", "Coordinates: {latitude}, {longitude}", { latitude: data.latitude, longitude: data.longitude })}</p>
               {heading != null && <p>Device heading: {Math.round(heading)}°. The needle shows the qibla relative to the device.</p>}
               {heading == null && <p className="text-dune-600">Enable the compass to make the needle relative to your device’s heading. Without a sensor the needle shows the absolute bearing.</p>}
               <p className="text-xs text-dune-600">{data.note}</p>

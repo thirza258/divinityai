@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../shared/i18n";
 import { hashWith, keyToHref } from "./routes";
 import { useApi, usePaged, withParams } from "./hooks";
 import { Breadcrumbs, Empty, ErrorMessage, Loading } from "./ui";
@@ -23,7 +24,7 @@ export function SearchForm({ initial = {}, translations = null }) {
           <input className="account-input w-24" type="number" min={1} max={114} value={form.surah} onChange={set("surah")} />
         </label>
       </>}
-      <button type="submit" className="account-button account-primary">Search</button>
+      <button type="submit" className="account-button account-primary">{t("landingSearch", "Search")}</button>
     </form>
   );
 }

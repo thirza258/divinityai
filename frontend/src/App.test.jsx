@@ -84,7 +84,7 @@ describe('App', () => {
 
   it('renders the language selector', async () => {
     await renderApp();
-    const select = screen.getByRole('combobox');
+    const select = screen.getByRole('combobox', { name: 'Answer language' });
     expect(select).toBeInTheDocument();
     expect(screen.getByText('EN')).toBeInTheDocument();
   });
@@ -184,7 +184,7 @@ describe('App', () => {
   it('changes language when selector is changed', async () => {
     const user = userEvent.setup();
     await renderApp();
-    const select = screen.getByRole('combobox');
+    const select = screen.getByRole('combobox', { name: 'Answer language' });
 
     await user.selectOptions(select, 'ar');
     expect(select).toHaveValue('ar');

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../shared/i18n";
 import { MAX_TRANSLATIONS } from "./hooks";
 import { formatVerseCopy, verseDomId, verseShareUrl, webUrl } from "./format";
 import { BookmarkButton, ErrorMessage } from "./ui";
@@ -31,7 +32,7 @@ function VerseActions({ verse, onPlay, showDetailLink }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="account-button" aria-label={`Copy verse ${ref}`} onClick={() => copyText(formatVerseCopy(verse), `Verse ${ref} copied.`)}>Copy</button>
-      <button type="button" className="account-button" aria-label={`Share verse ${ref}`} onClick={share}>Share</button>
+      <button type="button" className="account-button" aria-label={`Share verse ${ref}`} onClick={share}>{t("shareLabel", "Share")}</button>
       {onPlay && <button type="button" className="account-button" aria-label={`Play verse ${ref}`} onClick={() => onPlay(verse.number)}>Play</button>}
       <BookmarkButton targetKey={verse.key} />
       {showDetailLink && <a href={`#/quran/${verse.surah}/${verse.number}`} className="text-sm underline underline-offset-4 text-islam-800">Tafsir &amp; references</a>}

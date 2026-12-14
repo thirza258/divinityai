@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import AccountDialog from "../AccountDialog";
 import AppHeader from "../shared/AppHeader";
+import { t } from "../shared/i18n";
 import { useSession } from "../shared/useSession";
 import WorkspaceView from "./WorkspaceView";
 import { formatCounts } from "./logic";
@@ -60,7 +61,7 @@ export default function Research() {
       const workspace = await apiRequest("/research/workspaces/", { method: "POST", body: form });
       setForm(EMPTY_FORM);
       setShowCreate(false);
-      setNotice("Workspace created. Add a research question and start a task when you are ready.");
+      setNotice(t("workspaceCreated", "Workspace created. Add a research question and start a task when you are ready."));
       await loadWorkspaces();
       setSelectedId(workspace.id);
     } catch (err) {
@@ -92,15 +93,17 @@ export default function Research() {
       <main className="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
         <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
           <div>
-            <h1 className="text-2xl font-bold">Research workspace</h1>
+            <h1 className="text-2xl font-bold">{t("researchWorkspace", "Research workspace")}</h1>
             <p className="text-sm text-dune-700">
-              Plan a question, inspect retrieved evidence, compare documented passages and export a
-              citation-audited report. Workspaces are private unless you share or publish them.
+              {t(
+                "researchDescription",
+                "Plan a question, inspect retrieved evidence, compare documented passages and export a citation-audited report. Workspaces are private unless you share or publish them.",
+              )}
             </p>
           </div>
           {user && (
             <button type="button" className="account-button account-primary" onClick={() => setShowCreate((value) => !value)}>
-              {showCreate ? "Close" : "+ New workspace"}
+              {showCreate ? t("closeWorkspace", "Close") : t("newWorkspaceBtn", "+ New workspace")}
             </button>
           )}
         </div>
@@ -108,17 +111,19 @@ export default function Research() {
         <Notice kind="error">{error}</Notice>
         <Notice kind="success">{notice}</Notice>
 
-        {state === "loading" && <p role="status">Loading your account…</p>}
+        {state === "loading" && <p role="status">{t("loadingAccount", "Loading your account…")}</p>}
         {state === "ready" && !user && (
           <section className="border border-dune-200 bg-white p-6 space-y-3 max-w-2xl">
-            <h2 className="text-lg font-semibold">Sign in to use research workspaces</h2>
+            <h2 className="text-lg font-semibold">{t("signInResearch", "Sign in to use research workspaces")}</h2>
             <p className="text-sm text-dune-700">
-              Research workspaces keep your question, evidence, annotations and reports private. The Quran and
-              Hadith library remains available without an account.
+              {t(
+                "researchWorkspacesDesc",
+                "Research workspaces keep your question, evidence, annotations and reports private. The Quran and Hadith library remains available without an account.",
+              )}
             </p>
             <div className="flex gap-2">
               <button type="button" className="account-button account-primary" onClick={() => setAccountMode("login")}>
-                Sign in
+                {t("signIn", "Sign in")}
               </button>
               <a href="/library.html#/quran" className="account-button inline-block">Browse the library</a>
             </div>
@@ -129,16 +134,16 @@ export default function Research() {
           <form onSubmit={createWorkspace} className="border border-dune-200 bg-white p-4 mb-4 space-y-3">
             <div className="grid md:grid-cols-2 gap-3">
               <label className="text-sm font-semibold">
-                Title
+                {t("researchTitleField", "Title")}
                 <input
                   required maxLength={200} value={form.title}
                   onChange={(event) => setForm({ ...form, title: event.target.value })}
                   className="mt-1 w-full border border-dune-300 bg-white px-3 py-2 font-normal"
-                  placeholder="e.g. Patience in the Quran"
+                  placeholder={t("researchPlaceholder", "e.g. Patience in the Quran")}
                 />
               </label>
               <label className="text-sm font-semibold">
-                Research question
+                {t("researchQuestion", "Research question")}
                 <input
                   value={form.question}
                   onChange={(event) => setForm({ ...form, question: event.target.value })}
@@ -148,7 +153,7 @@ export default function Research() {
               </label>
             </div>
             <label className="text-sm font-semibold block">
-              Description
+              {t("researchDescriptionField", "Description")}
               <textarea
                 rows={2} value={form.description}
                 onChange={(event) => setForm({ ...form, description: event.target.value })}
@@ -156,7 +161,7 @@ export default function Research() {
               />
             </label>
             <button type="submit" className="account-button account-primary" disabled={busy}>
-              {busy ? "Creating…" : "Create workspace"}
+              {busy ? "Creating…" : t("createWorkspaceBtn", "Create workspace")}
             </button>
           </form>
         )}
@@ -164,9 +169,9 @@ export default function Research() {
         {user && (
           <div className="grid lg:grid-cols-[280px_minmax(0,1fr)] gap-4 items-start">
             <aside className="border border-dune-200 bg-white p-3 space-y-1">
-              <h2 className="text-xs uppercase tracking-wide text-dune-600 font-semibold px-1">Workspaces</h2>
+              <h2 className="text-xs uppercase tracking-wide text-dune-600 font-semibold px-1">{t("workspaces", "Workspaces")}</h2>
               {loading && <p role="status" className="text-sm p-1">Loading…</p>}
-              {!loading && !workspaces.length && <p className="text-sm p-1 text-dune-600">No workspaces yet.</p>}
+              {!loading && !workspaces.length && <p className="text-sm p-1 text-dune-600">{t("noWorkspaces", "No workspaces yet.")}</p>}
               <ul className="space-y-1">
                 {workspaces.map((workspace) => (
                   <li key={workspace.id}>

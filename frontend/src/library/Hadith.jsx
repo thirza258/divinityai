@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../shared/i18n";
 import { hashWith, keyToHref } from "./routes";
 import { useApi, usePaged, withParams } from "./hooks";
 import { formatAlternateNumbers } from "./format";
@@ -141,7 +142,7 @@ export function HadithExplorer({ query }) {
   return (
     <div className="space-y-4">
       <Breadcrumbs items={crumbs} />
-      <h1 className="text-2xl font-bold text-islam-800">Hadith</h1>
+      <h1 className="text-2xl font-bold text-islam-800">{t("navHadith", "Hadith")}</h1>
       {body}
     </div>
   );

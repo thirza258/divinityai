@@ -44,14 +44,16 @@
 
         <nav class="flex items-center gap-4 text-sm flex-wrap justify-center" aria-label="Primary">
           <a href="/" class="text-gold-200 hover:text-white underline-offset-4 hover:underline">Home</a>
-          <a href="/#courses" class="text-gold-200 hover:text-white underline-offset-4 hover:underline">Courses</a>
-          <a href="/salah.html" class="text-white font-bold underline underline-offset-4">Salah Schedule</a>
+          <a href="/#courses" class="text-gold-200 hover:text-white underline-offset-4 hover:underline" data-i18n="landingNavCourses">Courses</a>
+          <a href="/salah.html" class="text-white font-bold underline underline-offset-4" data-i18n="landingNavSalah">Salah Schedule</a>
           <a href="/#corpus" class="text-gold-200 hover:text-white underline-offset-4 hover:underline">Corpus</a>
           <a
             href="/chat.html"
             class="bg-gold-500 hover:bg-gold-600 text-islam-900 px-4 py-2 font-bold tracking-wide border border-gold-600 transition-colors"
+            data-i18n="landingNavQA"
             >AI Q&amp;A</a
           >
+          <select data-lang-switch aria-label="Language" class="bg-transparent text-gold-200 text-sm border border-gold-600/50 px-1 py-0.5"><option value="en">English</option></select>
         </nav>
       </div>
     </header>
@@ -74,7 +76,7 @@
       <!-- ============================================================== -->
       <section class="max-w-5xl mx-auto px-4 py-10 text-center">
         <span class="arabic text-3xl text-gold-500 select-none block mb-4">&#xFDFD;</span>
-        <h1 class="text-3xl md:text-4xl font-bold text-islam-800 leading-tight mb-2">
+        <h1 class="text-3xl md:text-4xl font-bold text-islam-800 leading-tight mb-2" data-i18n="landingNavSalah">
           Salah Schedule
         </h1>
         <p class="text-dune-700 max-w-2xl mx-auto leading-relaxed">
@@ -131,6 +133,7 @@
                 id="btn-search"
                 type="button"
                 class="bg-gold-500 hover:bg-gold-600 text-islam-900 px-5 py-2.5 font-bold text-sm tracking-wide border border-gold-600 transition-colors"
+                data-i18n="landingSearch"
               >
                 Search
               </button>
@@ -140,7 +143,7 @@
           <!-- Calculation method -->
           <div class="mt-4 flex flex-col sm:flex-row gap-4 items-start sm:items-center">
             <div class="flex-1">
-              <label for="select-method" class="block text-xs font-semibold text-dune-700 mb-1">Calculation Method</label>
+              <label for="select-method" class="block text-xs font-semibold text-dune-700 mb-1" data-i18n="calculationMethod">Calculation Method</label>
               <select id="select-method" class="w-full border border-dune-400 bg-white px-3 py-2 text-sm text-dune-900">
                 <option value="3">Muslim World League</option>
                 <option value="5">Egyptian General Authority of Survey</option>
@@ -176,7 +179,7 @@
       <!-- ============================================================== -->
       <section class="max-w-5xl mx-auto px-4 pb-10">
         <div id="qibla-card" class="geometric-border bg-dune-50 p-5 md:p-8 hidden">
-          <h2 class="text-xl md:text-2xl font-bold text-islam-800 mb-1 text-center">Qibla Direction</h2>
+          <h2 class="text-xl md:text-2xl font-bold text-islam-800 mb-1 text-center" data-i18n="qiblaDirection">Qibla Direction</h2>
           <p class="text-center text-sm text-dune-600 mb-6">Bearing to the Kaaba in Makkah from your location</p>
 
           <div class="flex flex-col md:flex-row items-center justify-center gap-8">
@@ -266,22 +269,22 @@
       <section class="max-w-5xl mx-auto px-4 pb-12">
         <div id="monthly-section" class="hidden">
           <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
-            <button id="btn-prev-month" type="button" class="bg-dune-200 hover:bg-dune-300 text-dune-800 px-4 py-2 text-sm font-semibold border border-dune-400 transition-colors">&larr; Previous</button>
+            <button id="btn-prev-month" type="button" class="bg-dune-200 hover:bg-dune-300 text-dune-800 px-4 py-2 text-sm font-semibold border border-dune-400 transition-colors">&larr; <span data-i18n="previous">Previous</span></button>
             <h2 class="text-xl md:text-2xl font-bold text-islam-800" id="month-title"></h2>
-            <button id="btn-next-month" type="button" class="bg-dune-200 hover:bg-dune-300 text-dune-800 px-4 py-2 text-sm font-semibold border border-dune-400 transition-colors">Next &rarr;</button>
+            <button id="btn-next-month" type="button" class="bg-dune-200 hover:bg-dune-300 text-dune-800 px-4 py-2 text-sm font-semibold border border-dune-400 transition-colors" data-i18n="next">Next &rarr;</button>
           </div>
 
           <div class="overflow-x-auto">
             <table class="w-full text-sm border border-dune-300 min-w-[48rem]">
               <thead class="bg-islam-600 text-gold-100">
                 <tr>
-                  <th scope="col" class="text-left px-3 py-2 font-semibold">Date</th>
-                  <th scope="col" class="text-left px-3 py-2 font-semibold">Fajr</th>
+                  <th scope="col" class="text-left px-3 py-2 font-semibold" data-i18n="dateHeader">Date</th>
+                  <th scope="col" class="text-left px-3 py-2 font-semibold" data-i18n="prayerFajr">Fajr</th>
                   <th scope="col" class="text-left px-3 py-2 font-semibold">Sunrise</th>
-                  <th scope="col" class="text-left px-3 py-2 font-semibold">Dhuhr</th>
-                  <th scope="col" class="text-left px-3 py-2 font-semibold">Asr</th>
-                  <th scope="col" class="text-left px-3 py-2 font-semibold">Maghrib</th>
-                  <th scope="col" class="text-left px-3 py-2 font-semibold">Isha</th>
+                  <th scope="col" class="text-left px-3 py-2 font-semibold" data-i18n="prayerDhuhr">Dhuhr</th>
+                  <th scope="col" class="text-left px-3 py-2 font-semibold" data-i18n="prayerAsr">Asr</th>
+                  <th scope="col" class="text-left px-3 py-2 font-semibold" data-i18n="prayerMaghrib">Maghrib</th>
+                  <th scope="col" class="text-left px-3 py-2 font-semibold" data-i18n="prayerIsha">Isha</th>
                 </tr>
               </thead>
               <tbody id="calendar-body" class="bg-dune-50">
@@ -302,20 +305,20 @@
           <path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z" />
         </svg>
       </div>
-      <p class="tracking-[0.2em] font-semibold text-dune-700 mb-2">DIVINITYAI</p>
+      <p class="tracking-[0.2em] font-semibold text-dune-700 mb-2" data-i18n="landingFooterTitle">DIVINITYAI</p>
       <nav class="flex items-center justify-center gap-4 flex-wrap mb-3 text-dune-700" aria-label="Footer">
         <a href="/" class="hover:text-islam-700 underline-offset-4 hover:underline">Home</a>
         <span>&bull;</span>
-        <a href="/salah.html" class="hover:text-islam-700 underline-offset-4 hover:underline">Salah Schedule</a>
+        <a href="/salah.html" class="hover:text-islam-700 underline-offset-4 hover:underline" data-i18n="landingNavSalah">Salah Schedule</a>
         <span>&bull;</span>
-        <a href="/chat.html" class="hover:text-islam-700 underline-offset-4 hover:underline">AI Q&amp;A</a>
+        <a href="/chat.html" class="hover:text-islam-700 underline-offset-4 hover:underline" data-i18n="landingNavQA">AI Q&amp;A</a>
         <span>&bull;</span>
         <a href="/privacy.html" class="hover:text-islam-700 underline-offset-4 hover:underline">Privacy Policy</a>
         <span>&bull;</span>
         <a href="/terms.html" class="hover:text-islam-700 underline-offset-4 hover:underline">Terms of Service</a>
       </nav>
-      <p class="mb-1">Grounded in the Quran &bull; Authenticated Hadith &bull; Verifiable Citations</p>
-      <p class="mb-1 text-dune-500">This project is under nevatal.id for educational purposes.</p>
+      <p class="mb-1" data-i18n="landingFooterText">Grounded in the Quran &bull; Authenticated Hadith &bull; Verifiable Citations</p>
+      <p class="mb-1 text-dune-500" data-i18n="landingFooterDisclaimer">This project is under nevatal.id for educational purposes.</p>
       <p class="max-w-xl mx-auto">
         DivinityAI is <strong>not a fatwa-issuing system</strong>. It presents what the sources
         say, not rulings. For definitive rulings &mdash; particularly on divorce, inheritance,

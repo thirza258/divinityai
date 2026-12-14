@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { API_BASE, apiRequest } from "../api";
+import { t } from "../shared/i18n";
 import { BOOKMARK_KINDS } from "./format";
 import { keyToHref } from "./routes";
 import { useApi, useLibrary, usePaged, withParams } from "./hooks";
@@ -58,7 +59,7 @@ function BookmarkRow({ bookmark, collections, onChange, onDelete }) {
         {!editing && <button type="button" className="account-button" aria-label={`Edit note for ${label}`} onClick={() => setEditing(true)}>Edit note</button>}
         <label className="text-sm flex items-center gap-2">Collection
           <select className="account-input mt-0 w-auto" aria-label={`Collection for ${label}`} value={bookmark.collection ?? ""} onChange={(e) => onChange(bookmark, { collection: e.target.value ? Number(e.target.value) : null })}>
-            <option value="">None</option>
+            <option value="">{t("none", "None")}</option>
             {collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
@@ -141,7 +142,7 @@ function Manager() {
             <label className="account-label">Search notes and labels
               <input className="account-input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
             </label>
-            <button type="submit" className="account-button">Search</button>
+            <button type="submit" className="account-button">{t("landingSearch", "Search")}</button>
           </form>
           <label className="account-label">Type
             <select className="account-input" value={filters.kind} onChange={(e) => setFilters({ ...filters, kind: e.target.value })}>
@@ -187,7 +188,7 @@ export default function Bookmarks() {
       {user ? <Manager /> : (
         <div className="border border-dune-300 bg-dune-50 p-4 space-y-3">
           <p>Sign in to see and manage your bookmarks.</p>
-          <button type="button" className="account-button account-primary" onClick={requireSignIn}>Sign in</button>
+          <button type="button" className="account-button account-primary" onClick={requireSignIn}>{t("signIn", "Sign in")}</button>
         </div>
       )}
     </div>

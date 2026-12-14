@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { apiRequest } from "../api";
 import { inheritancePayload } from "./logic";
+import { t } from "../shared/i18n";
 
 const HEIRS = [
   ["husband", "Husband"],
@@ -90,7 +91,7 @@ export default function InheritancePanel({ config, onError }) {
   return (
     <div className="space-y-4">
       <section className="border border-dune-200 bg-white p-4 space-y-3">
-        <h2 className="font-semibold">Inheritance calculation</h2>
+        <h2 className="font-semibold">{t("inheritanceCalculation", "Inheritance calculation")}</h2>
         <div className="border border-gold-300 bg-gold-50 p-3 text-sm text-gold-900">
           <p>{info.status}</p>
           <p className="mt-1"><strong>Review status:</strong> {info.review_status}</p>
@@ -99,7 +100,7 @@ export default function InheritancePanel({ config, onError }) {
         <form onSubmit={calculate} className="space-y-3 text-sm">
           <div className="grid md:grid-cols-5 gap-2">
             <label className="font-semibold">
-              Currency
+              {t("currencyField", "Currency")}
               <input
                 value={form.currency}
                 onChange={(event) => setForm({ ...form, currency: event.target.value })}
@@ -107,24 +108,24 @@ export default function InheritancePanel({ config, onError }) {
               />
             </label>
             <label className="font-semibold">
-              Deceased
+              {t("deceasedSexLabel", "Deceased")}
               <select
                 value={form.deceased_sex}
                 onChange={(event) => setForm({ ...form, deceased_sex: event.target.value })}
                 className="mt-1 w-full border border-dune-300 bg-white px-2 py-2 font-normal"
               >
-                <option value="male">Male</option>
-                <option value="female">Female</option>
+                <option value="male">{t("male", "Male")}</option>
+                <option value="female">{t("female", "Female")}</option>
               </select>
             </label>
             {[
-              ["estate", "Gross estate"],
-              ["funeral_expenses", "Funeral expenses"],
-              ["debts", "Debts"],
-              ["bequest", "Bequest (max 1/3)"],
-            ].map(([field, label]) => (
+              ["estate", "estateLabel", "Gross estate"],
+              ["funeral_expenses", "funeralExpensesLabel", "Funeral expenses"],
+              ["debts", "debtsLabel", "Debts"],
+              ["bequest", "bequestLabel", "Bequest (max 1/3)"],
+            ].map(([field, labelKey, label]) => (
               <label key={field} className="font-semibold">
-                {label}
+                {t(labelKey, label)}
                 <input
                   value={form[field]}
                   onChange={(event) => setForm({ ...form, [field]: event.target.value })}
@@ -136,7 +137,7 @@ export default function InheritancePanel({ config, onError }) {
           </div>
 
           <fieldset className="border border-dune-200 p-3">
-            <legend className="font-semibold px-1">Surviving heirs</legend>
+            <legend className="font-semibold px-1">{t("survivingHeirs", "Surviving heirs")}</legend>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {HEIRS.map(([key, label]) => (
                 <label key={key} className="font-semibold">
@@ -152,7 +153,7 @@ export default function InheritancePanel({ config, onError }) {
           </fieldset>
 
           <fieldset className="border border-dune-200 p-3">
-            <legend className="font-semibold px-1">Circumstances (answer every item)</legend>
+            <legend className="font-semibold px-1">{t("circumstancesLabel", "Circumstances (answer every item)")}</legend>
             <div className="grid md:grid-cols-2 gap-2">
               {Object.entries(info.circumstances || {}).map(([key, description]) => (
                 <label key={key} className="flex items-start gap-2 text-sm">
@@ -166,8 +167,7 @@ export default function InheritancePanel({ config, onError }) {
               ))}
             </div>
             <p className="text-xs text-dune-600 mt-2">
-              Leaving every box unchecked confirms that none of these situations applies. If any does apply,
-              the calculator will reject the case rather than guess.
+              {t("noCircumstances", "Leaving every box unchecked confirms that none of these situations applies. If any does apply, the calculator will reject the case rather than guess.")}
             </p>
           </fieldset>
 
@@ -186,14 +186,14 @@ export default function InheritancePanel({ config, onError }) {
             </div>
           )}
           <button type="submit" className="account-button account-primary" disabled={busy}>
-            {busy ? "Calculating…" : "Calculate shares"}
+            {busy ? t("calculating", "Calculating…") : t("calculateShares", "Calculate shares")}
           </button>
         </form>
       </section>
 
       {result && (
         <section className="border border-dune-200 bg-white p-4 space-y-3">
-          <h2 className="font-semibold">Result</h2>
+          <h2 className="font-semibold">{t("resultTitle", "Result")}</h2>
           <div className="grid md:grid-cols-4 gap-2 text-sm">
             {Object.entries(result.estate || {}).map(([key, value]) => (
               <div key={key} className="border border-dune-200 p-2">
@@ -206,11 +206,11 @@ export default function InheritancePanel({ config, onError }) {
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr>
-                  <th className="text-left p-2 border-b border-dune-300">Heir</th>
-                  <th className="text-right p-2 border-b border-dune-300">Count</th>
-                  <th className="text-right p-2 border-b border-dune-300">Share</th>
-                  <th className="text-right p-2 border-b border-dune-300">Amount</th>
-                  <th className="text-left p-2 border-b border-dune-300">Basis / reason</th>
+                  <th className="text-left p-2 border-b border-dune-300">{t("heirLabel", "Heir")}</th>
+                  <th className="text-right p-2 border-b border-dune-300">{t("countLabel", "Count")}</th>
+                  <th className="text-right p-2 border-b border-dune-300">{t("shareLabel", "Share")}</th>
+                  <th className="text-right p-2 border-b border-dune-300">{t("amountLabel", "Amount")}</th>
+                  <th className="text-left p-2 border-b border-dune-300">{t("basisReasonLabel", "Basis / reason")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -228,23 +228,22 @@ export default function InheritancePanel({ config, onError }) {
           </div>
           {result.steps?.length > 0 && (
             <details className="text-sm">
-              <summary className="cursor-pointer font-semibold">Calculation steps</summary>
+              <summary className="cursor-pointer font-semibold">{t("calculationSteps", "Calculation steps")}</summary>
               <ol className="list-decimal pl-5 mt-2 space-y-1">{result.steps.map((step) => <li key={step}>{step}</li>)}</ol>
             </details>
           )}
           <details className="text-sm">
-            <summary className="cursor-pointer font-semibold">Method, assumptions and limitations</summary>
+            <summary className="cursor-pointer font-semibold">{t("methodologyAssumptions", "Method, assumptions and limitations")}</summary>
             <pre className="mt-2 whitespace-pre-wrap text-xs text-dune-700">{JSON.stringify(result.methodology, null, 2)}</pre>
-            <h4 className="font-semibold mt-2">Assumptions</h4>
+            <h4 className="font-semibold mt-2">{t("assumptionsLabel", "Assumptions")}</h4>
             <ul className="list-disc pl-5">{result.assumptions.map((item) => <li key={item}>{item}</li>)}</ul>
-            <h4 className="font-semibold mt-2">Limitations</h4>
+            <h4 className="font-semibold mt-2">{t("limitationsLabel", "Limitations")}</h4>
             <ul className="list-disc pl-5">{result.limitations.map((item) => <li key={item}>{item}</li>)}</ul>
-            <h4 className="font-semibold mt-2">Sources</h4>
+            <h4 className="font-semibold mt-2">{t("sourcesLabel", "Sources")}</h4>
             <ul className="list-disc pl-5">{result.sources.map((item) => <li key={item}>{item}</li>)}</ul>
           </details>
           <p className="text-xs text-dune-600">
-            This output is not an authoritative inheritance ruling. The review status is: {result.review_status}.
-            Consult a qualified specialist for an actual estate.
+            {t("notAuthoritative", "This output is not an authoritative inheritance ruling. The review status is: {review_status}. Consult a qualified specialist for an actual estate.", { review_status: result.review_status })}
           </p>
         </section>
       )}

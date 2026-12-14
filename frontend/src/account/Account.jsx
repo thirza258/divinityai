@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../api";
 import AccountDialog from "../AccountDialog";
 import AppHeader from "../shared/AppHeader";
+import { t } from "../shared/i18n";
 import { useSession } from "../shared/useSession";
 
 function Notice({ kind = "info", children }) {
@@ -182,7 +183,7 @@ function SessionList({ onError }) {
                 </span>
               </span>
               <button type="button" className="account-button" onClick={() => revoke(session.id)} disabled={busy}>
-                {session.current ? "Sign out" : "Revoke"}
+                {session.current ? t("signOut", "Sign out") : "Revoke"}
               </button>
             </li>
           ))}
@@ -300,7 +301,7 @@ export default function Account() {
 
         {resetToken && uid ? <ResetPassword uid={uid} token={resetToken} /> : null}
 
-        {state === "loading" && <p role="status">Loading your account…</p>}
+        {state === "loading" && <p role="status">{t("loadingAccount", "Loading your account…")}</p>}
         {state === "error" && <Notice kind="error">Your account could not be loaded. Reload the page to try again.</Notice>}
 
         {state === "ready" && !user && !resetToken && !verifyToken && (
@@ -311,7 +312,7 @@ export default function Account() {
                 An account keeps conversations, bookmarks, research workspaces and learning progress private to you.
               </p>
               <button type="button" className="account-button account-primary" onClick={() => setAccountMode("login")}>
-                Sign in
+                {t("signIn", "Sign in")}
               </button>
             </section>
             <PasswordResetRequest onDone={() => {}} />

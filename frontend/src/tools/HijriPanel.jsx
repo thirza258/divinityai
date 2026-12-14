@@ -2,8 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import { withQuery } from "../shared/useSession";
 import { hijriMonthGrid } from "./logic";
+import { t } from "../shared/i18n";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const ENGLISH_WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function weekdayLabels() {
+  const labels = t("weekdays", ENGLISH_WEEKDAYS.join(" ")).split(" ");
+  return labels.length === 7 ? labels : ENGLISH_WEEKDAYS;
+}
 
 function todayLocal() {
   const now = new Date();
@@ -93,21 +99,22 @@ export default function HijriPanel({ config, onError }) {
   }
 
   const cells = month ? hijriMonthGrid(month.days) : [];
+  const WEEKDAYS = weekdayLabels();
 
   return (
     <div className="space-y-4">
       <section className="border border-dune-200 bg-white p-4 space-y-3">
-        <h2 className="font-semibold">Gregorian → Hijri</h2>
+        <h2 className="font-semibold">{t("gregorianToHijri", "Gregorian → Hijri")}</h2>
         <form onSubmit={(event) => { event.preventDefault(); loadToday(); }} className="flex flex-wrap gap-2 text-sm items-end">
           <label className="font-semibold">
-            Gregorian date
+            {t("gregorianDate", "Gregorian date")}
             <input
               type="date" value={date} onChange={(event) => setDate(event.target.value)}
               className="mt-1 block border border-dune-300 bg-white px-2 py-2 font-normal"
             />
           </label>
           <label className="font-semibold">
-            Convention
+            {t("convention", "Convention")}
             <select
               value={convention} onChange={(event) => setConvention(event.target.value)}
               className="mt-1 block border border-dune-300 bg-white px-2 py-2 font-normal"
@@ -120,7 +127,7 @@ export default function HijriPanel({ config, onError }) {
             </select>
           </label>
           <label className="font-semibold">
-            Local adjustment
+            {t("localAdjustment", "Local adjustment")}
             <select
               value={adjustment} onChange={(event) => setAdjustment(Number(event.target.value))}
               className="mt-1 block border border-dune-300 bg-white px-2 py-2 font-normal"
@@ -130,14 +137,14 @@ export default function HijriPanel({ config, onError }) {
               ))}
             </select>
           </label>
-          <button type="submit" className="account-button account-primary" disabled={busy}>Convert</button>
+          <button type="submit" className="account-button account-primary" disabled={busy}>{t("convert", "Convert")}</button>
         </form>
         {error && <p role="alert" className="account-error">{error}</p>}
         {today && (
           <div className="border border-islam-300 bg-islam-50 p-4">
             <p className="text-2xl font-bold" dir="rtl">{today.hijri.day} {today.hijri.month_name_ar} {today.hijri.year} هـ</p>
             <p className="font-semibold">{today.hijri.formatted} · {today.gregorian}</p>
-            <p className="text-xs text-dune-600 mt-1">Method: {today.method}</p>
+            <p className="text-xs text-dune-600 mt-1">{t("method", "Method")}: {today.method}</p>
             <p className="text-xs text-dune-700 mt-1">{today.note}</p>
           </div>
         )}
@@ -146,12 +153,12 @@ export default function HijriPanel({ config, onError }) {
       <section className="border border-dune-200 bg-white p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">
-            {month ? `${month.month_name} ${month.year} AH` : "Hijri month"}
+            {month ? t("hijriMonthTitle", "{month_name} {year} AH", { month_name: month.month_name, year: month.year }) : t("hijriMonth", "Hijri month")}
           </h2>
           <div className="flex gap-1">
-            <button type="button" className="account-button" onClick={() => shiftMonth(-1)}>← Previous</button>
-            <button type="button" className="account-button" onClick={() => loadMonth(monthYear, monthNumber)}>Refresh</button>
-            <button type="button" className="account-button" onClick={() => shiftMonth(1)}>Next →</button>
+            <button type="button" className="account-button" onClick={() => shiftMonth(-1)}>← {t("previous", "Previous")}</button>
+            <button type="button" className="account-button" onClick={() => loadMonth(monthYear, monthNumber)}>{t("refresh", "Refresh")}</button>
+            <button type="button" className="account-button" onClick={() => shiftMonth(1)}>{t("next", "Next →")}</button>
           </div>
         </div>
         {month && (
@@ -173,7 +180,7 @@ export default function HijriPanel({ config, onError }) {
             </div>
             {month.important_dates?.length > 0 && (
               <div>
-                <h3 className="font-semibold text-sm">Important dates this month</h3>
+                <h3 className="font-semibold text-sm">{t("importantDates", "Important dates this month")}</h3>
                 <ul className="list-disc pl-5 text-sm">
                   {month.important_dates.map((entry) => (
                     <li key={`${entry.month}-${entry.day}-${entry.name}`}>
@@ -189,10 +196,10 @@ export default function HijriPanel({ config, onError }) {
       </section>
 
       <section className="border border-dune-200 bg-white p-4 space-y-3">
-        <h2 className="font-semibold">Hijri → Gregorian</h2>
+        <h2 className="font-semibold">{t("hijriToGregorian", "Hijri → Gregorian")}</h2>
         <form onSubmit={convert} className="flex flex-wrap gap-2 text-sm items-end">
           <label className="font-semibold">
-            Hijri year
+            {t("hijriYear", "Hijri year")}
             <input
               type="number" min={1} max={1600} value={convertForm.year}
               onChange={(event) => setConvertForm({ ...convertForm, year: Number(event.target.value) })}
@@ -215,7 +222,7 @@ export default function HijriPanel({ config, onError }) {
               className="mt-1 block w-20 border border-dune-300 bg-white px-2 py-2 font-normal"
             />
           </label>
-          <button type="submit" className="account-button">Convert</button>
+          <button type="submit" className="account-button">{t("convert", "Convert")}</button>
         </form>
         {converted && (
           <p className="text-sm">

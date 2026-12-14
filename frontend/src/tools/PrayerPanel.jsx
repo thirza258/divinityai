@@ -2,15 +2,18 @@ import { useState } from "react";
 import { apiRequest } from "../api";
 import { withQuery } from "../shared/useSession";
 import { monthlyParams, nextPrayer, prayerParams } from "./logic";
+import { t } from "../shared/i18n";
 
-const PRAYER_LABELS = {
-  fajr: "Fajr",
-  sunrise: "Sunrise",
-  dhuhr: "Dhuhr",
-  asr: "Asr",
-  maghrib: "Maghrib",
-  isha: "Isha",
-};
+function prayerLabels() {
+  return {
+    fajr: t("prayerFajr", "Fajr"),
+    sunrise: "Sunrise",
+    dhuhr: t("prayerDhuhr", "Dhuhr"),
+    asr: t("prayerAsr", "Asr"),
+    maghrib: t("prayerMaghrib", "Maghrib"),
+    isha: t("prayerIsha", "Isha"),
+  };
+}
 
 function todayLocal() {
   const now = new Date();
@@ -75,7 +78,7 @@ export default function PrayerPanel({ config, onError }) {
   function locate() {
     setLocationMessage("");
     if (!navigator.geolocation) {
-      setLocationMessage("This browser does not support geolocation. Enter coordinates manually.");
+      setLocationMessage(t("noGeolocation", "This browser does not support geolocation. Enter coordinates manually."));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -90,39 +93,40 @@ export default function PrayerPanel({ config, onError }) {
         setLocationMessage(`Using ${latitude.toFixed(4)}, ${longitude.toFixed(4)} from this device.`);
       },
       (geolocationError) => {
-        setLocationMessage(`Location unavailable: ${geolocationError.message}. Enter coordinates manually.`);
+        setLocationMessage(t("locationUnavailable", "Location unavailable: {error}. Enter coordinates manually.", { error: geolocationError.message }));
       },
       { enableHighAccuracy: true, timeout: 10000 },
     );
   }
 
   const upcoming = data ? nextPrayer(data.times_iso) : null;
+  const PRAYER_LABELS = prayerLabels();
 
   return (
     <div className="space-y-4">
       <section className="border border-dune-200 bg-white p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Daily prayer times</h2>
-          <button type="button" className="account-button" onClick={locate}>Use my location</button>
+          <h2 className="font-semibold">{t("dailyPrayerTimes", "Daily prayer times")}</h2>
+          <button type="button" className="account-button" onClick={locate}>{t("useLocation", "Use my location")}</button>
         </div>
         {locationMessage && <p className="text-xs text-dune-600">{locationMessage}</p>}
         <form onSubmit={calculate} className="grid md:grid-cols-3 gap-2 text-sm">
           <label className="font-semibold">
-            Latitude
+            {t("latitude", "Latitude")}
             <input
               required value={state.latitude} onChange={(event) => update("latitude", event.target.value)}
               className="mt-1 w-full border border-dune-300 bg-white px-2 py-2 font-normal"
             />
           </label>
           <label className="font-semibold">
-            Longitude
+            {t("longitude", "Longitude")}
             <input
               required value={state.longitude} onChange={(event) => update("longitude", event.target.value)}
               className="mt-1 w-full border border-dune-300 bg-white px-2 py-2 font-normal"
             />
           </label>
           <label className="font-semibold">
-            Time zone (IANA)
+            {t("timezone", "Time zone (IANA)")}
             <input
               value={state.timezone} onChange={(event) => update("timezone", event.target.value)}
               placeholder="Asia/Jakarta"
@@ -130,14 +134,14 @@ export default function PrayerPanel({ config, onError }) {
             />
           </label>
           <label className="font-semibold">
-            Date
+            {t("date", "Date")}
             <input
               type="date" value={state.date} onChange={(event) => update("date", event.target.value)}
               className="mt-1 w-full border border-dune-300 bg-white px-2 py-2 font-normal"
             />
           </label>
           <label className="font-semibold">
-            Calculation method
+            {t("calculationMethod", "Calculation method")}
             <select
               value={state.method} onChange={(event) => update("method", event.target.value)}
               className="mt-1 w-full border border-dune-300 bg-white px-2 py-2 font-normal"
@@ -146,39 +150,39 @@ export default function PrayerPanel({ config, onError }) {
             </select>
           </label>
           <label className="font-semibold">
-            Asr calculation
+            {t("asrCalculation", "Asr calculation")}
             <select
               value={state.school} onChange={(event) => update("school", event.target.value)}
               className="mt-1 w-full border border-dune-300 bg-white px-2 py-2 font-normal"
             >
-              <option value="standard">Standard (Shafi‘i, Maliki, Hanbali)</option>
-              <option value="hanafi">Hanafi</option>
+              <option value="standard">{t("standardSchool", "Standard (Shafi‘i, Maliki, Hanbali)")}</option>
+              <option value="hanafi">{t("hanafiSchool", "Hanafi")}</option>
             </select>
           </label>
           <label className="font-semibold">
-            High-latitude rule
+            {t("highLatRule", "High-latitude rule")}
             <select
               value={state.highLat} onChange={(event) => update("highLat", event.target.value)}
               className="mt-1 w-full border border-dune-300 bg-white px-2 py-2 font-normal"
             >
-              <option value="">Method default</option>
-              <option value="none">None</option>
-              <option value="middle_of_night">Middle of the night</option>
-              <option value="one_seventh">One seventh of the night</option>
-              <option value="angle_based">Angle based</option>
+              <option value="">{t("methodDefault", "Method default")}</option>
+              <option value="none">{t("none", "None")}</option>
+              <option value="middle_of_night">{t("middleOfNight", "Middle of the night")}</option>
+              <option value="one_seventh">{t("oneSeventh", "One seventh of the night")}</option>
+              <option value="angle_based">{t("angleBased", "Angle based")}</option>
             </select>
           </label>
           {state.method === "custom" && (
             <>
               <label className="font-semibold">
-                Fajr angle
+                {t("fajrAngle", "Fajr angle")}
                 <input
                   value={state.fajrAngle} onChange={(event) => update("fajrAngle", event.target.value)}
                   className="mt-1 w-full border border-dune-300 bg-white px-2 py-2 font-normal"
                 />
               </label>
               <label className="font-semibold">
-                Isha angle
+                {t("ishaAngle", "Isha angle")}
                 <input
                   value={state.ishaAngle} onChange={(event) => update("ishaAngle", event.target.value)}
                   className="mt-1 w-full border border-dune-300 bg-white px-2 py-2 font-normal"
@@ -188,10 +192,10 @@ export default function PrayerPanel({ config, onError }) {
           )}
           <div className="flex items-end gap-2 md:col-span-3">
             <button type="submit" className="account-button account-primary" disabled={busy === "day"}>
-              {busy === "day" ? "Calculating…" : "Calculate times"}
+              {busy === "day" ? t("calculating", "Calculating…") : t("calculateTimes", "Calculate times")}
             </button>
             <button type="button" className="account-button" onClick={calculateMonth} disabled={!data || busy === "month"}>
-              {busy === "month" ? "Loading month…" : "Show month"}
+              {busy === "month" ? t("loadingMonth", "Loading month…") : t("showMonth", "Show month")}
             </button>
           </div>
         </form>
@@ -204,8 +208,10 @@ export default function PrayerPanel({ config, onError }) {
             <h2 className="font-semibold">{data.date} · {data.timezone}</h2>
             {upcoming && (
               <p className="text-sm">
-                Next: <strong>{PRAYER_LABELS[upcoming.key]}</strong> at{" "}
-                {upcoming.date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                {t("nextPrayer", "Next: {prayer} at {time}", {
+                  prayer: PRAYER_LABELS[upcoming.key],
+                  time: upcoming.date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                })}
               </p>
             )}
           </div>
@@ -218,12 +224,12 @@ export default function PrayerPanel({ config, onError }) {
             ))}
           </div>
           <details className="text-sm">
-            <summary className="cursor-pointer font-semibold">Calculation details</summary>
+            <summary className="cursor-pointer font-semibold">{t("calculationDetails", "Calculation details")}</summary>
             <ul className="mt-2 space-y-1 text-dune-700">
-              <li>Method: {data.method.name} ({data.method.key})</li>
-              <li>Fajr angle: {data.method.fajr_angle}° · Isha angle: {data.method.isha_angle ?? "—"}{data.method.isha_minutes ? ` · Isha ${data.method.isha_minutes} min after Maghrib` : ""}</li>
-              <li>Asr school: {data.method.asr_school} · High-latitude rule: {data.method.high_latitude}{data.method.high_latitude_applied ? " (applied)" : ""}</li>
-              <li>Coordinates: {data.latitude}, {data.longitude} · UTC offset: {data.calculation.utc_offset_hours}h</li>
+              <li>{t("method", "Method")}: {data.method.name} ({data.method.key})</li>
+              <li>{t("fajrAngle", "Fajr angle")}: {data.method.fajr_angle}° · {t("ishaAngle", "Isha angle")}: {data.method.isha_angle ?? "—"}{data.method.isha_minutes ? ` · Isha ${data.method.isha_minutes} min after Maghrib` : ""}</li>
+              <li>Asr school: {data.method.asr_school} · {t("highLatRule", "High-latitude rule")}: {data.method.high_latitude}{data.method.high_latitude_applied ? " (applied)" : ""}</li>
+              <li>{t("coordinates", "Coordinates: {latitude}, {longitude}", { latitude: data.latitude, longitude: data.longitude })} · UTC offset: {data.calculation.utc_offset_hours}h</li>
               {data.method.maghrib_angle != null && <li>Maghrib angle: {data.method.maghrib_angle}°</li>}
             </ul>
             {data.warnings?.length > 0 && (
@@ -238,11 +244,11 @@ export default function PrayerPanel({ config, onError }) {
 
       {month && (
         <section className="border border-dune-200 bg-white p-4 space-y-2 overflow-x-auto">
-          <h2 className="font-semibold">{month.year}-{String(month.month).padStart(2, "0")} · {month.timezone}</h2>
+          <h2 className="font-semibold">{t("monthYear", "{year}-{month} · {timezone}", { year: month.year, month: String(month.month).padStart(2, "0"), timezone: month.timezone })}</h2>
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr>
-                <th className="text-left p-2 border-b border-dune-300">Date</th>
+                <th className="text-left p-2 border-b border-dune-300">{t("dateHeader", "Date")}</th>
                 {Object.entries(PRAYER_LABELS).map(([key, label]) => (
                   <th key={key} className="text-left p-2 border-b border-dune-300">{label}</th>
                 ))}

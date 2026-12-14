@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import { verseHref } from "./logic";
+import { t } from "../shared/i18n";
 
 function SignInPrompt({ onSignIn }) {
   return (
@@ -9,7 +10,7 @@ function SignInPrompt({ onSignIn }) {
       <p className="text-sm text-dune-700">
         Memorization plans and review scheduling are stored privately in your account.
       </p>
-      <button type="button" className="account-button account-primary" onClick={onSignIn}>Sign in</button>
+      <button type="button" className="account-button account-primary" onClick={onSignIn}>{t("signIn", "Sign in")}</button>
     </section>
   );
 }

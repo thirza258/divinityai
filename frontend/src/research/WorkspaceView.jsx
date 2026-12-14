@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import Markdown from "../shared/Markdown";
+import { t } from "../shared/i18n";
 import { formatDate } from "../shared/useSession";
 import {
   STEP_STATUS, TASK_STATUS, budgetPayload, parseSubQuestions,
@@ -452,7 +453,7 @@ function SourcesPanel({ workspace, sources, refresh, onError }) {
         </p>
       </Section>
 
-      <Section title={`Sources (${sources.length})`}>
+      <Section title={`${t("sourcesLabel", "Sources")} (${sources.length})`}>
         {!sources.length && <p className="text-sm text-dune-600">No sources attached yet. Running a research task attaches retrieved passages automatically.</p>}
         <ul className="space-y-2">
           {sources.map((source) => (
@@ -534,7 +535,7 @@ function NotesPanel({ workspace, notes, refresh, onError }) {
       <Section title="Add an annotation">
         <form onSubmit={add} className="space-y-2 text-sm">
           <label className="block font-semibold">
-            Note
+            {t("note", "Note")}
             <textarea
               required rows={3} value={form.note}
               onChange={(event) => setForm({ ...form, note: event.target.value })}
@@ -925,7 +926,7 @@ export default function WorkspaceView({ workspaceId, user, onChanged, onDeleted 
 
   const TABS = [
     ["tasks", "Tasks"],
-    ["sources", `Sources (${sources.length})`],
+    ["sources", `${t("sourcesLabel", "Sources")} (${sources.length})`],
     ["notes", `Notes (${notes.length})`],
     ["reports", `Reports (${reports.length})`],
     ["compare", "Compare"],
@@ -969,7 +970,7 @@ export default function WorkspaceView({ workspaceId, user, onChanged, onDeleted 
           <div className="border-t border-dune-200 pt-3 space-y-4">
             <form onSubmit={saveWorkspace} className="space-y-2 text-sm">
               <label className="block font-semibold">
-                Title
+                {t("researchTitleField", "Title")}
                 <input
                   required value={editForm.title}
                   onChange={(event) => setEditForm({ ...editForm, title: event.target.value })}
@@ -977,7 +978,7 @@ export default function WorkspaceView({ workspaceId, user, onChanged, onDeleted 
                 />
               </label>
               <label className="block font-semibold">
-                Research question
+                {t("researchQuestion", "Research question")}
                 <input
                   value={editForm.question}
                   onChange={(event) => setEditForm({ ...editForm, question: event.target.value })}
@@ -985,7 +986,7 @@ export default function WorkspaceView({ workspaceId, user, onChanged, onDeleted 
                 />
               </label>
               <label className="block font-semibold">
-                Description
+                {t("researchDescriptionField", "Description")}
                 <textarea
                   rows={2} value={editForm.description}
                   onChange={(event) => setEditForm({ ...editForm, description: event.target.value })}

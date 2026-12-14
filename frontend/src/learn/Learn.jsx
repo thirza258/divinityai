@@ -2,21 +2,21 @@ import { useState } from "react";
 import AccountDialog from "../AccountDialog";
 import AppHeader from "../shared/AppHeader";
 import { useSession } from "../shared/useSession";
+import { t } from "../shared/i18n";
 import ArabicPanel from "./ArabicPanel";
 import VocabularyPanel from "./VocabularyPanel";
 import MemorizationPanel from "./MemorizationPanel";
 import PathsPanel from "./PathsPanel";
 import QuizzesPanel from "./QuizzesPanel";
 
-const TABS = [
-  ["arabic", "Arabic tools"],
-  ["vocabulary", "Vocabulary"],
-  ["memorization", "Memorization"],
-  ["paths", "Learning paths"],
-  ["quizzes", "Quizzes"],
-];
-
 export default function Learn() {
+  const TABS = [
+    ["arabic", t("tabArabic", "Arabic tools")],
+    ["vocabulary", t("tabVocabulary", "Vocabulary")],
+    ["memorization", t("tabMemorization", "Memorization")],
+    ["paths", t("tabPaths", "Learning paths")],
+    ["quizzes", t("tabQuizzes", "Quizzes")],
+  ];
   const { user, setUser, state, signOut } = useSession();
   const [accountMode, setAccountMode] = useState(null);
   const [tab, setTab] = useState("arabic");
@@ -37,10 +37,12 @@ export default function Learn() {
       />
       <main className="max-w-6xl w-full mx-auto px-4 py-6 flex-1">
         <div className="mb-4">
-          <h1 className="text-2xl font-bold">Arabic &amp; Islamic learning</h1>
+          <h1 className="text-2xl font-bold">{t("learnTitle", "Arabic & Islamic learning")}</h1>
           <p className="text-sm text-dune-700">
-            Use computational Arabic analysis, review vocabulary, track memorization and follow reviewed
-            learning paths. Analysis and quizzes are aids, not religious rulings or recitation certification.
+            {t(
+              "learnDescription",
+              "Use computational Arabic analysis, review vocabulary, track memorization and follow reviewed learning paths. Analysis and quizzes are aids, not religious rulings or recitation certification.",
+            )}
           </p>
         </div>
         {error && <p role="alert" className="account-error mb-3">{error}</p>}

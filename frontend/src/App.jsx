@@ -3,6 +3,8 @@ import { API_BASE, apiRequest } from "./api";
 import AccountDialog from "./AccountDialog";
 import HistoryPanel from "./HistoryPanel";
 import MemoryDialog from "./MemoryDialog";
+import LanguageSelect from "./shared/LanguageSelect";
+import { t } from "./shared/i18n";
 
 const APP_TITLE = import.meta.env.VITE_APP_TITLE || "DivinityAI";
 const APP_SUBTITLE = import.meta.env.VITE_APP_SUBTITLE || "Quran & Hadith QA";
@@ -73,25 +75,26 @@ function formatMessage(text) {
 /* Verification panel                                                  */
 /* ------------------------------------------------------------------ */
 
-const CLAIM_STATUS = {
-  supported: ["Supported by cited passage", "bg-islam-50 text-islam-800 border-islam-300"],
-  partially_supported: ["Partially supported", "bg-gold-50 text-gold-800 border-gold-300"],
-  unsupported: ["Not supported by retrieved passages", "bg-red-50 text-red-800 border-red-300"],
-  contradicted: ["Contradicted by a retrieved passage", "bg-red-50 text-red-800 border-red-300"],
-  interpretation: ["Interpretation", "bg-dune-100 text-dune-700 border-dune-300"],
-  requires_scholarly_review: ["Needs scholarly review", "bg-gold-50 text-gold-800 border-gold-300"],
-};
+/* Built per render so t() sees the loaded locale */
+const claimStatus = () => ({
+  supported: [t("verificationSupported", "Supported by cited passage"), "bg-islam-50 text-islam-800 border-islam-300"],
+  partially_supported: [t("verificationPartiallySupported", "Partially supported"), "bg-gold-50 text-gold-800 border-gold-300"],
+  unsupported: [t("verificationUnsupported", "Not supported by retrieved passages"), "bg-red-50 text-red-800 border-red-300"],
+  contradicted: [t("verificationContradicted", "Contradicted by a retrieved passage"), "bg-red-50 text-red-800 border-red-300"],
+  interpretation: [t("verificationInterpretation", "Interpretation"), "bg-dune-100 text-dune-700 border-dune-300"],
+  requires_scholarly_review: [t("verificationRequiresScholar", "Needs scholarly review"), "bg-gold-50 text-gold-800 border-gold-300"],
+});
 
-const DIFFERENCE_KIND = {
-  genuine_disagreement: "The passages state different things on this point",
-  complementary: "The passages explain different aspects",
-  context_difference: "The passages address different situations",
-};
-
-const VERIFICATION_NOTE =
-  "This is an automated check of the answer against the retrieved passages only. It is not a certification of religious correctness.";
+const differenceKind = () => ({
+  genuine_disagreement: t("differenceGenuine", "The passages state different things on this point"),
+  complementary: t("differenceComplementary", "The passages explain different aspects"),
+  context_difference: t("differenceContext", "The passages address different situations"),
+});
 
 function Verification({ verification }) {
+  const CLAIM_STATUS = claimStatus();
+  const DIFFERENCE_KIND = differenceKind();
+  const VERIFICATION_NOTE = t("verificationNote", "This is an automated check of the answer against the retrieved passages only. It is not a certification of religious correctness.");
   const claims = verification.claims || [];
   const groups = verification.contradictions || [];
   const counts = Object.entries(verification.summary || {}).filter(([status, count]) => count > 0 && CLAIM_STATUS[status]);
@@ -104,8 +107,8 @@ function Verification({ verification }) {
         </summary>
         <div className="mt-2 space-y-2">
           <p className="text-dune-500 italic">{VERIFICATION_NOTE}</p>
-          {!verification.checked && <p className="text-dune-600">The claims in this answer could not be checked automatically.</p>}
-          {removed && <p className="text-dune-600">Claims marked not supported or contradicted were removed from the answer.</p>}
+          {!verification.checked && <p className="text-dune-600">{t("verificationUnchecked", "The claims in this answer could not be checked automatically.")}</p>}
+          {removed && <p className="text-dune-600">{t("verificationRemoved", "Claims marked not supported or contradicted were removed from the answer.")}</p>}
           {counts.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {counts.map(([status, count]) => (
@@ -134,11 +137,11 @@ function Verification({ verification }) {
       {groups.length > 0 && (
         <details className="mt-2 text-xs">
           <summary className="cursor-pointer text-dune-500 font-semibold tracking-wide hover:text-dune-700">
-            Retrieved passages differ ({groups.length})
+            {t("retrievedDiffer", "Retrieved passages differ ({count})", { count: groups.length })}
           </summary>
           <div className="mt-2 space-y-2">
             <p className="text-dune-500 italic">
-              These passages are listed as retrieved. This check does not decide between them. For guidance, consult a qualified scholar.
+              {t("retrievedPassagesInfo", "These passages are listed as retrieved. This check does not decide between them. For guidance, consult a qualified scholar.")}
             </p>
             {groups.map((group) => (
               <div key={group.group_id} className="bg-dune-100 p-2 border border-dune-200">
@@ -385,7 +388,7 @@ export default function App() {
             </a>
           </h1>
           <p className="text-gold-300 text-sm tracking-[0.15em] font-[Georgia]">
-            {APP_SUBTITLE}
+            {t("appSubtitle", APP_SUBTITLE)}
           </p>
 
           {/* Bottom row: Bismillah */}
@@ -405,21 +408,21 @@ export default function App() {
       <div className="bg-gradient-to-r from-islam-700 via-islam-600 to-islam-700 text-gold-100 px-4 py-2 text-center text-xs tracking-wide border-y border-gold-600/50">
         <div className="max-w-4xl mx-auto flex items-center justify-center gap-6 flex-wrap">
           <span className="flex items-center gap-1">
-            <Star /> Sources: Quran &amp; Authentic Hadith
+            <Star /> {t("sources", "Sources: Quran & Authentic Hadith")}
           </span>
           <span className="hidden sm:inline">•</span>
           <a href="/library.html#/quran" className="underline underline-offset-4 hover:text-white">Browse Quran &amp; Hadith</a>
           <span className="hidden sm:inline">•</span>
-          <a href="/research.html" className="underline underline-offset-4 hover:text-white">Research</a>
+          <a href="/research.html" className="underline underline-offset-4 hover:text-white">{t("navResearch", "Research")}</a>
           <span className="hidden sm:inline">•</span>
-          <a href="/learn.html" className="underline underline-offset-4 hover:text-white">Learn</a>
+          <a href="/learn.html" className="underline underline-offset-4 hover:text-white">{t("navLearn", "Learn")}</a>
           <span className="hidden sm:inline">•</span>
-          <a href="/tools.html" className="underline underline-offset-4 hover:text-white">Tools</a>
+          <a href="/tools.html" className="underline underline-offset-4 hover:text-white">{t("navTools", "Tools")}</a>
           <span className="hidden sm:inline">•</span>
-          <span>Not a fatwa-issuing system</span>
+          <span>{t("notFatwa", "Not a fatwa-issuing system")}</span>
           <span className="hidden sm:inline">•</span>
           <span className="flex items-center gap-1">
-            AR / EN / ID <Crescent />
+            {t("headerAR_EN_ID", "AR / EN / ID")} <Crescent />
           </span>
         </div>
       </div>
@@ -473,18 +476,19 @@ export default function App() {
       {/* CHAT AREA                                                     */}
       {/* ============================================================ */}
       <div className="max-w-7xl mx-auto w-full px-4 py-4 flex items-center justify-between gap-3 flex-wrap">
-        <button type="button" className="account-button account-primary" disabled={controlsDisabled} onClick={newChat}>+ New chat</button>
+        <button type="button" className="account-button account-primary" disabled={controlsDisabled} onClick={newChat}>{t("newChat", "+ New chat")}</button>
         <div className="flex items-center gap-2 flex-wrap text-sm">
-          {sessionLoading ? <span role="status">Loading account…</span> : user ? <>
+          <LanguageSelect />
+          {sessionLoading ? <span role="status">{t("loadingAccount", "Loading account…")}</span> : user ? <>
             <span className="text-dune-700 mr-1">{user.name}</span>
-            <button type="button" className="account-button lg:hidden" aria-expanded={historyVisible} aria-controls="chat-history-panel" disabled={controlsDisabled} onClick={() => setHistoryVisible((visible) => !visible)}>History</button>
-            <button type="button" className="account-button" disabled={controlsDisabled} onClick={() => setMemoryOpen(true)}>Memory</button>
-            <button type="button" className="account-button" disabled={controlsDisabled} onClick={() => setAccountMode("profile")}>Account</button>
-            <button type="button" className="account-button" disabled={controlsDisabled} onClick={signOut}>{accountBusy ? "Signing out…" : "Sign out"}</button>
+            <button type="button" className="account-button lg:hidden" aria-expanded={historyVisible} aria-controls="chat-history-panel" disabled={controlsDisabled} onClick={() => setHistoryVisible((visible) => !visible)}>{t("history", "History")}</button>
+            <button type="button" className="account-button" disabled={controlsDisabled} onClick={() => setMemoryOpen(true)}>{t("memory", "Memory")}</button>
+            <button type="button" className="account-button" disabled={controlsDisabled} onClick={() => setAccountMode("profile")}>{t("account", "Account")}</button>
+            <button type="button" className="account-button" disabled={controlsDisabled} onClick={signOut}>{accountBusy ? "Signing out…" : t("signOut", "Sign out")}</button>
           </> : <>
-            <span className="text-dune-700 mr-1">Guest chat · not saved</span>
-            <button type="button" className="account-button" disabled={controlsDisabled} onClick={() => setAccountMode("login")}>Sign in</button>
-            <button type="button" className="account-button account-primary" disabled={controlsDisabled} onClick={() => setAccountMode("register")}>Create account</button>
+            <span className="text-dune-700 mr-1">{t("guestChat", "Guest chat · not saved")}</span>
+            <button type="button" className="account-button" disabled={controlsDisabled} onClick={() => setAccountMode("login")}>{t("signIn", "Sign in")}</button>
+            <button type="button" className="account-button account-primary" disabled={controlsDisabled} onClick={() => setAccountMode("register")}>{t("createAccount", "Create account")}</button>
           </>}
         </div>
       </div>
@@ -577,7 +581,7 @@ export default function App() {
                   {msg.sources?.length > 0 && (
                     <details className="mt-3 text-xs">
                       <summary className="cursor-pointer text-dune-500 font-semibold tracking-wide hover:text-dune-700">
-                        Sources ({msg.sources.length})
+                        {t("sourcesLabel", "Sources")} ({msg.sources.length})
                       </summary>
                       <div className="mt-2 space-y-2 max-h-48 overflow-y-auto">
                         {msg.sources.map((s, j) => (
@@ -705,10 +709,10 @@ export default function App() {
           <Star />
         </div>
         <p className="text-gold-400/70">
-          Grounded in the Quran &bull; Authenticated Hadith &bull; Verifiable Citations
+          {t("landingFooterText", "Grounded in the Quran • Authenticated Hadith • Verifiable Citations")}
         </p>
         <p className="text-gold-400/50 mt-1">
-          Not a fatwa-issuing system. For definitive rulings, consult a qualified scholar.
+          {t("footerDisclaimer", "Not a fatwa-issuing system. For definitive rulings, consult a qualified scholar.")}
         </p>
       </footer>
     </div>

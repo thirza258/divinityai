@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import Markdown from "../shared/Markdown";
+import { t } from "../shared/i18n";
 import { referenceHref } from "./logic";
 
 export default function PathsPanel({ user, onSignIn, onError }) {
@@ -65,10 +66,10 @@ export default function PathsPanel({ user, onSignIn, onError }) {
     <div className="grid lg:grid-cols-[300px_minmax(0,1fr)] gap-4 items-start">
       <aside className="space-y-3">
         <section className="border border-dune-200 bg-white p-3">
-          <h2 className="font-semibold text-sm uppercase tracking-wide text-dune-600">Learning paths</h2>
+          <h2 className="font-semibold text-sm uppercase tracking-wide text-dune-600">{t("learningPaths", "Learning paths")}</h2>
           {loading && <p role="status" className="text-sm">Loading…</p>}
           {!loading && !paths.length && (
-            <p className="text-sm text-dune-600">No learning paths are published yet.</p>
+            <p className="text-sm text-dune-600">{t("noPaths", "No learning paths are published yet.")}</p>
           )}
           <ul className="space-y-1">
             {paths.map((path) => (
@@ -144,7 +145,7 @@ export default function PathsPanel({ user, onSignIn, onError }) {
                     <span className="text-sm text-islam-700 font-semibold">Lesson completed</span>
                   ) : (
                     <button type="button" className="account-button account-primary" disabled={busy} onClick={() => completeLesson(lesson)}>
-                      {user ? "Mark lesson complete" : "Sign in to track progress"}
+                      {user ? t("markComplete", "Mark lesson complete") : t("signInProgress", "Sign in to track progress")}
                     </button>
                   )}
                 </div>

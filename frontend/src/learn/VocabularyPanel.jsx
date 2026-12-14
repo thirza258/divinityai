@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api";
 import { withQuery } from "../shared/useSession";
 import { qualityFor } from "./logic";
+import { t } from "../shared/i18n";
 
 function SignInPrompt({ message, onSignIn }) {
   return (
     <section className="border border-dune-200 bg-white p-6 space-y-2 max-w-2xl">
-      <h2 className="text-lg font-semibold">Sign in to track vocabulary</h2>
+      <h2 className="text-lg font-semibold">{t("signInToTrack", "Sign in to track vocabulary")}</h2>
       <p className="text-sm text-dune-700">{message}</p>
-      <button type="button" className="account-button account-primary" onClick={onSignIn}>Sign in</button>
+      <button type="button" className="account-button account-primary" onClick={onSignIn}>{t("signIn", "Sign in")}</button>
     </section>
   );
 }
@@ -140,7 +141,7 @@ export default function VocabularyPanel({ user, sessionState, onSignIn, onError 
   if (!user) {
     return (
       <SignInPrompt
-        message="Vocabulary review, spaced repetition and personal decks are tied to your account."
+        message={t("vocabReviewNote", "Vocabulary review, spaced repetition and personal decks are tied to your account.")}
         onSignIn={onSignIn}
       />
     );
@@ -150,7 +151,7 @@ export default function VocabularyPanel({ user, sessionState, onSignIn, onError 
     <div className="space-y-4">
       <section className="border border-dune-200 bg-white p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Daily review</h2>
+          <h2 className="font-semibold">{t("dailyReview", "Daily review")}</h2>
           <div className="flex items-center gap-2 text-sm">
             <label>
               Language
@@ -175,8 +176,10 @@ export default function VocabularyPanel({ user, sessionState, onSignIn, onError 
         {loading ? <p role="status" className="text-sm">Loading words…</p> : null}
         {!loading && !queue.length ? (
           <p className="text-sm text-dune-600">
-            No words are due right now. Reviewing a card schedules it with spaced repetition; new starter words
-            appear here automatically.
+            {t(
+              "noWordsDue",
+              "No words are due right now. Reviewing a card schedules it with spaced repetition; new starter words appear here automatically.",
+            )}
           </p>
         ) : (
           <div className="grid md:grid-cols-2 gap-3">
@@ -186,12 +189,12 @@ export default function VocabularyPanel({ user, sessionState, onSignIn, onError 
           </div>
         )}
         <p className="text-xs text-dune-500">
-          The schedule is a study aid. It does not certify mastery or pronunciation.
+          {t("scheduleAid", "The schedule is a study aid. It does not certify mastery or pronunciation.")}
         </p>
       </section>
 
       <section className="border border-dune-200 bg-white p-4 space-y-3">
-        <h2 className="font-semibold">Decks</h2>
+        <h2 className="font-semibold">{t("decks", "Decks")}</h2>
         <div className="grid md:grid-cols-[260px_minmax(0,1fr)] gap-3 items-start">
           <div>
             <ul className="space-y-1">
@@ -271,7 +274,7 @@ export default function VocabularyPanel({ user, sessionState, onSignIn, onError 
                   </form>
                 )}
               </>
-            ) : <p className="text-sm text-dune-600">Select a deck to view its words.</p>}
+            ) : <p className="text-sm text-dune-600">{t("noDecks", "Select a deck to view its words.")}</p>}
           </div>
         </div>
       </section>
